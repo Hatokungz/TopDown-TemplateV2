@@ -4,17 +4,18 @@ using UnityEngine;
 
 public class BaseBehaviour : MonoBehaviour
 {
-    protected T TryGetComponentSafe<T>() where T : Component
+    // Required
+    protected T GetRequiredComponent<T>() where T : Component
     {
         if (TryGetComponent(out T component))
             return component;
 
         throw new MissingComponentException(
-            $"{name} doesn't have {typeof(T).Name} component."
+            $"{name} doesn't have a required {typeof(T).Name} component."
         );
     }
-
-    protected T TryGetComponentSafeInChildren<T>() where T : Component
+    protected T GetRequiredComponentInChildren<T>()
+        where T : Component
     {
         T component = GetComponentInChildren<T>();
 
@@ -22,7 +23,19 @@ public class BaseBehaviour : MonoBehaviour
             return component;
 
         throw new MissingComponentException(
-            $"Child objects of '{name}' do not have a {typeof(T).Name} component."
+            $"Child objects of '{name}' do not have a required {typeof(T).Name} component."
         );
+    }
+
+    // Optional
+    protected T GetOptionalComponent<T>() where T : Component
+    {
+        TryGetComponent(out T component);
+        return component;
+    }
+    protected T GetOptionalComponentInChildren<T>()
+        where T : Component
+    {
+        return GetComponentInChildren<T>();
     }
 }

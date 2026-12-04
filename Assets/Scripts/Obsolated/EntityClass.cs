@@ -1,4 +1,4 @@
-using UnityEngine;
+/*using UnityEngine;
 
 public class EntityClass : BaseBehaviour
 {
@@ -18,14 +18,27 @@ public class EntityClass : BaseBehaviour
     protected Vector2 inputVelocity;
     [SerializeField] protected float accelerationRate = 7.75f;
 
+    // Health
+    [SerializeField] protected float baseHealth = 20f;
+    protected float currentHealth;
+    protected float maxHealth;
+    protected float minHealth = 1f;
+
     // States
-    [SerializeField] protected bool canMove = true;
-    [SerializeField] protected bool isMoving;
+    [SerializeField] protected bool canMove;
+    [SerializeField] protected bool canDamage;
+    [SerializeField] protected bool canHeal;
+    [SerializeField] protected bool canDie;
+    protected bool isMoving;
+    public bool IsDead => currentHealth <= 0;
+    public bool IsAlive => currentHealth > 0;
 
     protected virtual void Awake()
     {
         rb = TryGetComponentSafe<Rigidbody2D>();
         anim = TryGetComponentSafeInChildren<Animator>();
+        currentHealth = baseHealth;
+        maxHealth = baseHealth;
     }
     protected virtual void FixedUpdate()
     {
@@ -55,7 +68,7 @@ public class EntityClass : BaseBehaviour
     // Calulate velocity
     protected void CalculateVelocity()
     {
-        if (!canMove)
+        if (!canMove || IsDead)
         {
             targetVelocity = Vector2.zero;
             return;
@@ -94,5 +107,52 @@ public class EntityClass : BaseBehaviour
                 anim.SetFloat("lastInputY", y);
             }
         }
+        
+        anim.SetBool("isDead", IsDead);
     }
-}
+
+    // ===== Health =====
+    protected bool ApplyDamage(float amount)
+    {
+        if (!canDamage || IsDead)
+            return false;
+
+        if (amount <= 0 || currentHealth <= 0)
+            return false;
+
+        currentHealth = Mathf.Max(currentHealth - amount, 0);
+        return true;
+    }
+    protected bool ApplyHeal(float amount)
+    {
+        if (!canHeal || IsDead)
+            return false;
+
+        if (amount <= 0 || currentHealth >= maxHealth)
+            return false;
+
+        currentHealth = Mathf.Min(currentHealth + amount, maxHealth);
+        return true;
+    }
+    protected bool ExtendMaxHealth(float amount)
+    {
+        if (amount <= 0)
+            return false;
+
+        maxHealth += amount;
+        return true;
+    }
+    protected bool ShortenMaxHealth(float amount)
+    {
+        if (amount <= 0 || maxHealth <= minHealth)
+            return false;
+
+        float previousMaxHealth = maxHealth;
+
+        maxHealth = Mathf.Max(maxHealth - amount, minHealth);
+        currentHealth = Mathf.Min(currentHealth, maxHealth);
+
+        return maxHealth < previousMaxHealth;
+    }
+
+}*/

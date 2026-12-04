@@ -1,14 +1,15 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class PlayerController : EntityClass
+public class PlayerInputController : BaseBehaviour
 {
     private PlayerInput playerInput;
+    private MovementComponent movement;
 
-    protected override void Awake()
+    private void Awake()
     {
-        base.Awake();
-        playerInput = TryGetComponentSafe<PlayerInput>();
+        playerInput = GetRequiredComponent<PlayerInput>();
+        movement = GetOptionalComponent<MovementComponent>();
     }
 
     private void OnActionTriggered(InputAction.CallbackContext context)
@@ -16,10 +17,17 @@ public class PlayerController : EntityClass
         switch (context.action.name)
         {
             case "Move":
-                inputVelocity = context.ReadValue<Vector2>();
+                movement.SetMovementInput(context.ReadValue<Vector2>());
                 break;
+
             case "Interact":
-                canMove = !canMove;
+                if (!context.performed)
+                    return;
+                break;
+
+            case "Attack":
+                if (!context.performed)
+                    return;
                 break;
         }
     }
