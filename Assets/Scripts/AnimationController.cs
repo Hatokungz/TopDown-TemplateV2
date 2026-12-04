@@ -10,6 +10,22 @@ public class AnimationController : BaseBehaviour
         anim = GetRequiredComponentInChildren<Animator>();
         movement = GetOptionalComponent<MovementComponent>();
     }
+    private void OnEnable()
+    {
+        if (TryGetComponent(out HealthComponent health))
+        {
+            health.OnDeath += DeathAnimation;
+            health.OnRevive += DeathAnimation;
+        }
+    }
+    private void OnDisable()
+    {
+        if (TryGetComponent(out HealthComponent health))
+        {
+            health.OnDeath -= DeathAnimation;
+            health.OnRevive -= DeathAnimation;
+        }
+    }
     private void Update()
     {
         MovementAnimation();
@@ -33,6 +49,11 @@ public class AnimationController : BaseBehaviour
         }
 
         anim.SetBool("isMoving", movement.IsMoving);
+    }
+
+    private void DeathAnimation(bool isDead, bool isAlive)
+    {
+        anim.SetBool("isDead", isDead);
     }
 
 }

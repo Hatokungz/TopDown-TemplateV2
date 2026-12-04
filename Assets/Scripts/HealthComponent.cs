@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class HealthComponent : BaseBehaviour, IDamageable, IHealable
@@ -13,6 +14,8 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
     public bool IsAlive => CurrentHealth > 0;
     public bool IsDead => CurrentHealth <= 0;
     public bool IsFullHealth => CurrentHealth >= maxHealth;
+    public event Action<bool, bool> OnDeath;
+    public event Action<bool, bool> OnRevive;
 
     private void Awake()
     {
@@ -27,6 +30,26 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
         CurrentHealth = initialHealth;
         maxHealth = initialHealth;
     }
+    private void OnEnable()
+    {
+        HurtboxComponent hurtbox = GetComponentInChildren<HurtboxComponent>();
+        if (hurtbox != null)
+        {
+            hurtbox.OnDamaged += HandleReveivedDamage;
+        }
+    }
+    private void OnDisable()
+    {
+        HurtboxComponent hurtbox = GetComponentInChildren<HurtboxComponent>();
+        if (hurtbox != null)
+        {
+            hurtbox.OnDamaged -= HandleReveivedDamage;
+        }
+    }
+    private void HandleReveivedDamage(DamageInfo damageInfo)
+    {
+        ApplyDamage(damageInfo.amount);
+    }
     private bool IsInvalidAmount(float number) => (number <= 0 || !float.IsFinite(number));
 
     public bool ApplyDamage(float amount)
@@ -37,6 +60,8 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
             return false;
 
         CurrentHealth = Mathf.Max(CurrentHealth - amount, 0);
+        if (IsDead)
+            OnDeath?.Invoke(IsDead, IsAlive);
         return true;
     }
     public bool ApplyHeal(float amount)
@@ -64,6 +89,18 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
 
         maxHealth = Mathf.Max(maxHealth - amount, minimumMaxHealth);
         CurrentHealth = Mathf.Min(CurrentHealth, maxHealth);
+        return true;
+    }
+    public bool Revive(float amount = 1)
+    {
+        if (!CanRecieveHeal || IsAlive)
+            return false;
+        if (IsInvalidAmount(amount))
+            return false;
+
+        maxHealth = Mathf.Max(minimumMaxHealth, maxHealth);
+        CurrentHealth = Mathf.Min(CurrentHealth + amount, maxHealth);
+        OnRevive?.Invoke(IsDead, IsAlive);
         return true;
     }
 }

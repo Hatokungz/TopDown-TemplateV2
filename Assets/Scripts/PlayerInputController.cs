@@ -5,11 +5,13 @@ public class PlayerInputController : BaseBehaviour
 {
     private PlayerInput playerInput;
     private MovementComponent movement;
+    private HealthComponent health;
 
     private void Awake()
     {
         playerInput = GetRequiredComponent<PlayerInput>();
         movement = GetOptionalComponent<MovementComponent>();
+        health = GetOptionalComponent<HealthComponent>();
     }
 
     private void OnActionTriggered(InputAction.CallbackContext context)
@@ -23,11 +25,17 @@ public class PlayerInputController : BaseBehaviour
             case "Interact":
                 if (!context.performed)
                     return;
+                if (health == null)
+                    return;
+                health.Revive(1f);
                 break;
 
             case "Attack":
                 if (!context.performed)
                     return;
+                if (health == null)
+                    return;
+                health.ApplyDamage(1f);
                 break;
         }
     }

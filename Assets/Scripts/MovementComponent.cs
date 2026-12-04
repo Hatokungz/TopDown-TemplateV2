@@ -12,9 +12,10 @@ public class MovementComponent : BaseBehaviour
     public Vector2 CurrentVelocity { get; private set; }
     public float SpeedMultiplier { get; set; } = 1f;
     public float CurrentSpeed => CurrentVelocity.magnitude;
-    public bool CanMove { get; set; } = true;
+    public bool CanMove { get; private set; } = true;
     public bool IsMoving => CurrentVelocity.sqrMagnitude > 0.1f;
 
+    private void HandlerDeath(bool isDead, bool isAlive) => CanMove = isAlive;
     private void FixedUpdate()
     {
         UpdateMovement();
@@ -23,6 +24,22 @@ public class MovementComponent : BaseBehaviour
     {
         CalculateTargetVelocity();
         ApplyMovement();
+    }
+    private void OnEnable()
+    {
+        if (TryGetComponent(out HealthComponent health))
+        {
+            health.OnDeath += HandlerDeath;
+            health.OnRevive += HandlerDeath;
+        }
+    }
+    private void OnDisable()
+    {
+        if (TryGetComponent(out HealthComponent health))
+        {
+            health.OnDeath -= HandlerDeath;
+            health.OnRevive -= HandlerDeath;
+        }
     }
     private void CalculateTargetVelocity()
     {
