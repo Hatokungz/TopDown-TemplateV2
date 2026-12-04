@@ -11,24 +11,25 @@ public class PlayerController : EntityClass
         playerInput = TryGetComponentSafe<PlayerInput>();
     }
 
-    private void OnAction(InputAction.CallbackContext context)
+    private void OnActionTriggered(InputAction.CallbackContext context)
     {
         switch (context.action.name)
         {
             case "Move":
-                Move(context.ReadValue<Vector2>());
+                inputVelocity = context.ReadValue<Vector2>();
                 break;
-            case "Attack":
-                Attack();
+            case "Interact":
+                canMove = !canMove;
                 break;
         }
     }
     private void OnEnable()
     {
-        playerInput.onActionTriggered += OnAction;
+        playerInput.onActionTriggered += OnActionTriggered;
     }
     private void OnDisable()
     {
-        playerInput.onActionTriggered -= OnAction;
+        playerInput.onActionTriggered -= OnActionTriggered;
     }
+
 }

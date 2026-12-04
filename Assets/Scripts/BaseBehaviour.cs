@@ -1,3 +1,5 @@
+using System;
+using Unity.VisualScripting;
 using UnityEngine;
 
 public class BaseBehaviour : MonoBehaviour
@@ -7,23 +9,20 @@ public class BaseBehaviour : MonoBehaviour
         if (TryGetComponent(out T component))
             return component;
 
-        Debug.LogWarning(
+        throw new MissingComponentException(
             $"{name} doesn't have {typeof(T).Name} component."
         );
-
-        return null;
     }
 
     protected T TryGetComponentSafeInChildren<T>() where T : Component
     {
         T component = GetComponentInChildren<T>();
-        
+
         if (component != null)
             return component;
 
-        Debug.LogWarning(
-            $"{name}'s children don't have any {typeof(T).Name} component."
+        throw new MissingComponentException(
+            $"Child objects of '{name}' do not have a {typeof(T).Name} component."
         );
-        return null;
     }
 }

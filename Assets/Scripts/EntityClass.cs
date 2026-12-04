@@ -1,147 +1,98 @@
 using UnityEngine;
 
-public class EntityClass : BaseBehaviour, IDamageable, IHealable, IMaxHealthModifiable
+public class EntityClass : BaseBehaviour
 {
+    // Components
+    protected Animator anim;
     protected Rigidbody2D rb;
-    protected Animator animator;
-    protected Vector2 inputVelocity;
-    protected Vector2 targetVelocity;
-    [SerializeField] protected float baseHealth = 20f;
-    protected float currentHealth;
-    protected float maxHealth;
+
+    // ===== MOVEMENT =====
+    // Speed
     [SerializeField] protected float baseSpeed = 2f;
-    protected float moveSpeed;
-    protected float smooth = 10f;
-    protected float lastInputX;
-    protected float lastInputY;
+    [SerializeField] protected float maxSpeed = 6f;
+    protected float currentSpeed;
+    public float SpeedMultiplier { get; set; } = 1f;
+
+    // Physic
+    protected Vector2 targetVelocity;
+    protected Vector2 inputVelocity;
+    [SerializeField] protected float accelerationRate = 7.75f;
+
+    // States
+    [SerializeField] protected bool canMove = true;
+    [SerializeField] protected bool isMoving;
 
     protected virtual void Awake()
     {
         rb = TryGetComponentSafe<Rigidbody2D>();
-        animator = TryGetComponentSafeInChildren<Animator>();
-        moveSpeed = baseSpeed;
-        currentHealth = baseHealth;
-        maxHealth = baseHealth;
+        anim = TryGetComponentSafeInChildren<Animator>();
     }
-
-    protected virtual void Start()
-    {
-
-    }
-
-    protected virtual void Update()
-    {
-        if (IsAnimationFinished("Attack"))
-        {
-            animator.SetBool("isAttacking", false);
-            moveSpeed = baseSpeed;
-        }
-    }
-
     protected virtual void FixedUpdate()
     {
-        HandleMove();
+        UpdateCurrentSpeed();
+        CalculateVelocity();
+        ApplyMovement();
+        UpdateAnimation();
     }
 
-    protected virtual bool IsAnimationFinished(string stateName)
+    // Calcute movementspeed
+    protected void UpdateCurrentSpeed()
     {
-        AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(0);
+        float targetSpeed = Mathf.Clamp(
+            baseSpeed * SpeedMultiplier,
+            0,
+            maxSpeed
+        );
 
-        return state.IsName(stateName)
-            && !animator.IsInTransition(0)
-            && state.normalizedTime >= 1f;
-    }
-
-    private void HandleMove()
-    {
-        targetVelocity = inputVelocity * moveSpeed;
-        rb.linearVelocity = Vector2.Lerp(
-            rb.linearVelocity,
-            targetVelocity,
-            smooth * Time.fixedDeltaTime
+        currentSpeed = Mathf.Lerp(
+            currentSpeed,
+            targetSpeed,
+            1f * Mathf.Exp(-5f * Time.fixedDeltaTime)
         );
     }
 
-    protected virtual void Move(Vector2 vector)
+    // ===== MOVEMENT =====
+    // Calulate velocity
+    protected void CalculateVelocity()
     {
-        inputVelocity = vector;
-
-        animator.SetBool("isMoving", inputVelocity != Vector2.zero);
-
-        float x = Mathf.Round(inputVelocity.x);
-        float y = Mathf.Round(inputVelocity.y);
-
-        animator.SetFloat("inputX", x);
-        animator.SetFloat("inputY", y);
-
-        if (inputVelocity != Vector2.zero)
+        if (!canMove)
         {
-            lastInputX = x;
-            lastInputY = y;
+            targetVelocity = Vector2.zero;
+            return;
+        }
 
-            animator.SetFloat("lastInputX", lastInputX);
-            animator.SetFloat("lastInputY", lastInputY);
+        targetVelocity = inputVelocity * currentSpeed;
+    }
+    // Update Rigidbody's velocity
+    protected void ApplyMovement()
+    {
+        float lerpFactor = 1f - Mathf.Exp(-accelerationRate * Time.fixedDeltaTime);
+        rb.linearVelocity = Vector2.Lerp(
+            rb.linearVelocity,
+            targetVelocity,
+            lerpFactor
+        );
+
+        isMoving = (targetVelocity != Vector2.zero) && (currentSpeed > 0f);
+    }
+
+    // Update animation
+    protected void UpdateAnimation()
+    {
+        if (canMove)
+        {
+            anim.SetBool("isMoving", isMoving);
+
+            float x = Mathf.Round(inputVelocity.x);
+            float y = Mathf.Round(inputVelocity.y);
+
+            anim.SetFloat("inputX", x);
+            anim.SetFloat("inputY", y);
+            if (inputVelocity != Vector2.zero)
+            {
+                anim.SetFloat("lastInputX", x);
+                anim.SetFloat("lastInputY", y);
+            }
         }
     }
-
-    protected virtual void Attack()
-    {
-        animator.SetFloat("attackX", animator.GetFloat("lastInputX"));
-        animator.SetFloat("attackY", animator.GetFloat("lastInputY"));
-        animator.SetBool("isAttacking", true);
-
-        moveSpeed = baseSpeed * 0.5f;
-    }
-
-    public virtual bool ApplyDamage(float amount)
-    {
-        if (amount <= 0 || currentHealth <= 0)
-            return false;
-
-        currentHealth = Mathf.Max(currentHealth - amount, 0);
-        return true;
-    }
-
-    public virtual bool ApplyHeal(float amount)
-    {
-        if (amount <= 0 || currentHealth <= 0)
-            return false;
-
-        currentHealth = Mathf.Min(currentHealth + amount, maxHealth);
-        return true;
-    }
-
-    public virtual bool ExtendMaxHealth(float amount)
-    {
-        if (amount <= 0 || currentHealth <= 0)
-            return false;
-
-        maxHealth += amount;
-        currentHealth = Mathf.Min(currentHealth + amount, maxHealth);
-        return true;
-    }
-
-    public virtual bool ShortenMaxHealth(float amount)
-    {
-        if (amount <= 0 || currentHealth <= 0)
-            return false;
-
-        maxHealth = Mathf.Max(maxHealth - amount, 0);
-        currentHealth = Mathf.Min(currentHealth, maxHealth);
-        return true;
-    }
-
-}
-public interface IDamageable
-{
-    bool ApplyDamage(float amount);
-}
-public interface IHealable
-{
-    bool ApplyHeal(float amount);
-}
-public interface IMaxHealthModifiable
-{
-    bool ExtendMaxHealth(float amount);
-    bool ShortenMaxHealth(float amount);
 }
