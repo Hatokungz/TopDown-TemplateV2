@@ -14,8 +14,8 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
     public bool IsAlive => CurrentHealth > 0;
     public bool IsDead => CurrentHealth <= 0;
     public bool IsFullHealth => CurrentHealth >= maxHealth;
-    public event Action<bool, bool> OnDeath;
-    public event Action<bool, bool> OnRevive;
+    public event Action OnDeath;
+    public event Action OnRevive;
 
     private void Awake()
     {
@@ -50,25 +50,24 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
     {
         ApplyDamage(damageInfo.amount);
     }
-    private bool IsInvalidAmount(float number) => (number <= 0 || !float.IsFinite(number));
 
     public bool ApplyDamage(float amount)
     {
         if (!CanRecieveDamage || IsDead)
             return false;
-        if (IsInvalidAmount(amount))
+        if (!IsPositiveFinite(amount))
             return false;
 
         CurrentHealth = Mathf.Max(CurrentHealth - amount, 0);
         if (IsDead)
-            OnDeath?.Invoke(IsDead, IsAlive);
+            OnDeath?.Invoke();
         return true;
     }
     public bool ApplyHeal(float amount)
     {
         if (!CanRecieveHeal || IsDead || IsFullHealth)
             return false;
-        if (IsInvalidAmount(amount))
+        if (!IsPositiveFinite(amount))
             return false;
 
         CurrentHealth = Mathf.Min(CurrentHealth + amount, maxHealth);
@@ -76,7 +75,7 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
     }
     public bool IncreaseMaxHealth(float amount)
     {
-        if (IsInvalidAmount(amount) || maxHealth >= maximumMaxHealth)
+        if (!IsPositiveFinite(amount) || maxHealth >= maximumMaxHealth)
             return false;
 
         maxHealth = Mathf.Min(maxHealth + amount, maximumMaxHealth);
@@ -84,7 +83,7 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
     }
     public bool DecreaseMaxHealth(float amount)
     {
-        if (IsInvalidAmount(amount) || maxHealth <= minimumMaxHealth)
+        if (!IsPositiveFinite(amount) || maxHealth <= minimumMaxHealth)
             return false;
 
         maxHealth = Mathf.Max(maxHealth - amount, minimumMaxHealth);
@@ -95,12 +94,12 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
     {
         if (!CanRecieveHeal || IsAlive)
             return false;
-        if (IsInvalidAmount(amount))
+        if (!IsPositiveFinite(amount))
             return false;
 
         maxHealth = Mathf.Max(minimumMaxHealth, maxHealth);
         CurrentHealth = Mathf.Min(CurrentHealth + amount, maxHealth);
-        OnRevive?.Invoke(IsDead, IsAlive);
+        OnRevive?.Invoke();
         return true;
     }
 }

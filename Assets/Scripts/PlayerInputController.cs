@@ -1,3 +1,4 @@
+using NUnit.Framework.Internal;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -6,12 +7,14 @@ public class PlayerInputController : BaseBehaviour
     private PlayerInput playerInput;
     private MovementComponent movement;
     private HealthComponent health;
+    private AttackController attack;
 
     private void Awake()
     {
         playerInput = GetRequiredComponent<PlayerInput>();
         movement = GetOptionalComponent<MovementComponent>();
         health = GetOptionalComponent<HealthComponent>();
+        attack = GetOptionalComponent<AttackController>();
     }
 
     private void OnActionTriggered(InputAction.CallbackContext context)
@@ -19,6 +22,8 @@ public class PlayerInputController : BaseBehaviour
         switch (context.action.name)
         {
             case "Move":
+                if (movement == null)
+                    return;
                 movement.SetMovementInput(context.ReadValue<Vector2>());
                 break;
 
@@ -33,9 +38,9 @@ public class PlayerInputController : BaseBehaviour
             case "Attack":
                 if (!context.performed)
                     return;
-                if (health == null)
+                if (attack == null)
                     return;
-                health.ApplyDamage(1f);
+                attack.Attack();
                 break;
         }
     }
@@ -47,5 +52,4 @@ public class PlayerInputController : BaseBehaviour
     {
         playerInput.onActionTriggered -= OnActionTriggered;
     }
-
 }

@@ -4,6 +4,18 @@ using UnityEngine;
 
 public class BaseBehaviour : MonoBehaviour
 {
+    // TryGet-
+    protected bool TryGetComponentInChildren<T>(out T component) where T : Component
+    {
+        component = GetComponentInChildren<T>();
+        return component != null;
+    }
+    protected bool TryGetComponentInParent<T>(out T component) where T : Component
+    {
+        component = GetComponentInParent<T>();
+        return component != null;
+    }
+
     // Required
     protected T GetRequiredComponent<T>() where T : Component
     {
@@ -26,6 +38,18 @@ public class BaseBehaviour : MonoBehaviour
             $"Child objects of '{name}' do not have a required {typeof(T).Name} component."
         );
     }
+    protected T GetRequiredComponentInParent<T>()
+    where T : Component
+    {
+        T component = GetComponentInParent<T>();
+
+        if (component != null)
+            return component;
+
+        throw new MissingComponentException(
+            $"Child objects of '{name}' do not have a required {typeof(T).Name} component."
+        );
+    }
 
     // Optional
     protected T GetOptionalComponent<T>() where T : Component
@@ -38,4 +62,12 @@ public class BaseBehaviour : MonoBehaviour
     {
         return GetComponentInChildren<T>();
     }
+    protected T GetOptionalComponentInParent<T>()
+        where T : Component
+    {
+        return GetComponentInParent<T>();
+    }
+
+    // Misc.
+    protected bool IsPositiveFinite(float number) => (number > 0 && float.IsFinite(number));
 }

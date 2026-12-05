@@ -8,14 +8,12 @@ public class MovementComponent : BaseBehaviour
     [SerializeField] private float accelerationRate = 8f;
     private Vector2 movementInput;
     private Vector2 targetVelocity;
-
     public Vector2 CurrentVelocity { get; private set; }
     public float SpeedMultiplier { get; set; } = 1f;
     public float CurrentSpeed => CurrentVelocity.magnitude;
     public bool CanMove { get; private set; } = true;
     public bool IsMoving => CurrentVelocity.sqrMagnitude > 0.1f;
 
-    private void HandlerDeath(bool isDead, bool isAlive) => CanMove = isAlive;
     private void FixedUpdate()
     {
         UpdateMovement();
@@ -29,18 +27,43 @@ public class MovementComponent : BaseBehaviour
     {
         if (TryGetComponent(out HealthComponent health))
         {
-            health.OnDeath += HandlerDeath;
-            health.OnRevive += HandlerDeath;
+            health.OnDeath += HandleDeath;
+        }
+        if (TryGetComponent(out AttackController attack))
+        {
+            attack.OnAttack += HandleAttack;
+        }
+        if (TryGetComponentInChildren(out AnimationController ac))
+        {
+            ac.OnAttackAnimationEnd += HandleAttackEnd;
+            ac.OnReviveAnimationEnd += HandleReviveEnd;
+
         }
     }
     private void OnDisable()
     {
         if (TryGetComponent(out HealthComponent health))
         {
-            health.OnDeath -= HandlerDeath;
-            health.OnRevive -= HandlerDeath;
+            health.OnDeath -= HandleDeath;
+        }
+        if (TryGetComponent(out AttackController attack))
+        {
+            attack.OnAttack -= HandleAttack;
+        }
+        if (TryGetComponentInChildren(out AnimationController ac))
+        {
+            ac.OnAttackAnimationEnd -= HandleAttackEnd;
+            ac.OnReviveAnimationEnd -= HandleReviveEnd;
         }
     }
+    private void HandleDeath() => CanMove = false;
+    private void HandleReviveEnd()
+    {
+        SpeedMultiplier = 1f;
+        CanMove = true;
+    }
+    private void HandleAttack() => SpeedMultiplier = 0.5f;
+    private void HandleAttackEnd() => SpeedMultiplier = 1f;
     private void CalculateTargetVelocity()
     {
         if (!CanMove)

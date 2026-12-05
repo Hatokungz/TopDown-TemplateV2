@@ -3,13 +3,15 @@ using UnityEngine;
 [RequireComponent(typeof(Collider2D))]
 public class HitboxComponent : BaseBehaviour
 {
-    private DamageInfo damageInfo = new DamageInfo();
+    private EntityComponent owner;
+    private DamageInfo damageInfo;
 
     private void Awake()
     {
         Collider2D collider = GetComponent<Collider2D>();
         collider.isTrigger = true;
-        damageInfo.amount = 10f;
+        owner = GetRequiredComponentInParent<EntityComponent>();
+        damageInfo = new DamageInfo(owner, 10f);
     }
     private void OnTriggerEnter2D(Collider2D other)
     {
