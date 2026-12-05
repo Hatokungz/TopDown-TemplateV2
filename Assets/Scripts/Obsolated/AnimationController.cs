@@ -1,4 +1,4 @@
-using System;
+/*using System;
 using UnityEngine;
 
 public class AnimationController : BaseBehaviour
@@ -88,4 +88,4 @@ public class AnimationController : BaseBehaviour
     }
     private void HandleAttackEnd() => anim.SetBool("isAttacking", false);
 
-}
+}*/

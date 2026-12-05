@@ -29,31 +29,12 @@ public class MovementComponent : BaseBehaviour
         {
             health.OnDeath += HandleDeath;
         }
-        if (TryGetComponent(out AttackController attack))
-        {
-            attack.OnAttack += HandleAttack;
-        }
-        if (TryGetComponentInChildren(out AnimationController ac))
-        {
-            ac.OnAttackAnimationEnd += HandleAttackEnd;
-            ac.OnReviveAnimationEnd += HandleReviveEnd;
-
-        }
     }
     private void OnDisable()
     {
         if (TryGetComponent(out HealthComponent health))
         {
             health.OnDeath -= HandleDeath;
-        }
-        if (TryGetComponent(out AttackController attack))
-        {
-            attack.OnAttack -= HandleAttack;
-        }
-        if (TryGetComponentInChildren(out AnimationController ac))
-        {
-            ac.OnAttackAnimationEnd -= HandleAttackEnd;
-            ac.OnReviveAnimationEnd -= HandleReviveEnd;
         }
     }
     private void HandleDeath() => CanMove = false;
@@ -62,8 +43,6 @@ public class MovementComponent : BaseBehaviour
         SpeedMultiplier = 1f;
         CanMove = true;
     }
-    private void HandleAttack() => SpeedMultiplier = 0.5f;
-    private void HandleAttackEnd() => SpeedMultiplier = 1f;
     private void CalculateTargetVelocity()
     {
         if (!CanMove)
