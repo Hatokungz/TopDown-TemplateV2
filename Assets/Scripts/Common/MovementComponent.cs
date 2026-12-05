@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class MovementComponent : BaseBehaviour
@@ -6,14 +7,23 @@ public class MovementComponent : BaseBehaviour
     [SerializeField] private float baseSpeed = 2f;
     [SerializeField] private float maxSpeed = 6f;
     [SerializeField] private float accelerationRate = 8f;
+    private bool triggeredStartMoving;
+    private bool triggeredEndMoving;
     private Vector2 movementInput;
     private Vector2 targetVelocity;
+    public Vector2 MovementInput => movementInput;
     public Vector2 CurrentVelocity { get; private set; }
     public float SpeedMultiplier { get; set; } = 1f;
     public float CurrentSpeed => CurrentVelocity.magnitude;
     public bool CanMove { get; private set; } = true;
     public bool IsMoving => CurrentVelocity.sqrMagnitude > 0.1f;
+    public event Action OnStartMoving;
+    public event Action OnEndMoving;
 
+    private void Update()
+    {
+        SendEvents();
+    }
     private void FixedUpdate()
     {
         UpdateMovement();
@@ -38,11 +48,7 @@ public class MovementComponent : BaseBehaviour
         }
     }
     private void HandleDeath() => CanMove = false;
-    private void HandleReviveEnd()
-    {
-        SpeedMultiplier = 1f;
-        CanMove = true;
-    }
+    private void HandleReviveEnd() => CanMove = true;
     private void CalculateTargetVelocity()
     {
         if (!CanMove)
@@ -61,6 +67,26 @@ public class MovementComponent : BaseBehaviour
             targetVelocity,
             _lerpFactor
         );
+    }
+
+    private void SendEvents()
+    {
+        if (IsMoving)
+        {
+            triggeredEndMoving = false;
+            if (OnStartMoving == null || triggeredStartMoving)
+                return;
+            OnStartMoving.Invoke();
+            triggeredStartMoving = true;
+        }
+        else if (!IsMoving)
+        {
+            triggeredStartMoving = false;
+            if (OnEndMoving == null || triggeredEndMoving)
+                return;
+            OnEndMoving.Invoke();
+            triggeredEndMoving = true;
+        }
     }
 
     /// <summary>
