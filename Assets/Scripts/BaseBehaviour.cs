@@ -17,7 +17,7 @@ public class BaseBehaviour : MonoBehaviour
     }
 
     // Required
-    protected T GetRequiredComponent<T>() where T : Component
+    public T GetRequiredComponent<T>() where T : Component
     {
         if (TryGetComponent(out T component))
             return component;

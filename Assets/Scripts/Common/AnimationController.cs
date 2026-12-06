@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Unity.Collections;
-using UnityEditor.Animations;
+using System.Reflection;
 using UnityEngine;
 
-public enum AnimationType
+public enum AnimationState
 {
     Idle,
     Walk,
@@ -17,277 +16,258 @@ public enum AnimationType
     Attack,
 }
 
+public struct StateConfig
+{
+    public string name;
+    public int hashName;
+    public int variantCount;
+}
+
 public class AnimationController : BaseBehaviour
 {
+
+    // =============== Constants ===============
+    private readonly string[] nameList = {
+        "idle", "walk", "run", "hurt", "death", "block", "jump", "attack"
+    };
+    private readonly AnimationState[] flipableAnimations = {
+        AnimationState.Idle, AnimationState.Walk, AnimationState.Run, AnimationState.Jump
+    };
+    private readonly AnimationState[] oneshotAnimations = {
+        AnimationState.Hurt, AnimationState.Death, AnimationState.Block, AnimationState.Attack
+    };
+
+
+
+    // =============== Components ===============
     private Animator anim;
     private MovementComponent movement;
     private BaseBehaviour root;
+
+
+
+    // =============== Serialized fields ===============
+#pragma warning disable CS0414
     [Header("Animation Settings")]
-    [SerializeField] private int idleVariantCount = 1;
-    [SerializeField] private int walkVariantCount = 1;
-    [SerializeField] private int runVariantCount = 1;
-    [SerializeField] private int hurtVariantCount = 1;
-    [SerializeField] private int deathVariantCount = 1;
-    [SerializeField] private int blockVariantCount = 1;
-    [SerializeField] private int jumpVariantCount = 1;
-    [SerializeField] private int attackVariantCount = 1;
-    private Dictionary<int, int> HasVariantsState = new();
-    private int currentAnimationState = -1;
-    private int previousAnimationState = -1;
-    public int CurrentAnimationState => currentAnimationState;
-    public int PreviousAnimationState => previousAnimationState;
-    private static readonly int IdleState = Animator.StringToHash("idle");
-    private static readonly int WalkState = Animator.StringToHash("walk");
-    private static readonly int RunState = Animator.StringToHash("run");
-    private static readonly int HurtState = Animator.StringToHash("hurt");
-    private static readonly int DeathState = Animator.StringToHash("death");
-    private static readonly int BlockState = Animator.StringToHash("block");
-    private static readonly int JumpState = Animator.StringToHash("jump");
-    private static readonly int AttackState = Animator.StringToHash("attack");
-    private static readonly int[] StateHashList = { IdleState, WalkState, RunState, HurtState, DeathState, BlockState, JumpState, AttackState };
-    private static readonly string[] StateStringList = { "idle", "walk", "run", "hurt", "death", "block", "jump", "attack" };
+    [SerializeField][Min(0)] private int idleVariantCount = 0;
+    [SerializeField][Min(0)] private int walkVariantCount = 0;
+    [SerializeField][Min(0)] private int runVariantCount = 0;
+    [SerializeField][Min(0)] private int hurtVariantCount = 0;
+    [SerializeField][Min(0)] private int deathVariantCount = 0;
+    [SerializeField][Min(0)] private int blockVariantCount = 0;
+    [SerializeField][Min(0)] private int jumpVariantCount = 0;
+    [SerializeField][Min(0)] private int attackVariantCount = 0;
+#pragma warning disable CS0414
+
+
+
+    // =============== Private fields ===============
+    private Dictionary<AnimationState, StateConfig> stateConfigList = new();
+    private AnimationState currentAnimationState = new();
+    private AnimationState previousAnimtionState = new();
     private int previousX = 1;
-    private int currentAnimationVariant;
-    private bool CanSendAnimationEndEvent => !sentAnimationEndEvent;
-    private bool sentAnimationEndEvent;
-    private int lastCompletedLoop;
-    public event Action<AnimationType> OnAnimationEnd;
-    private bool IsAnimationTransitioning => anim.IsInTransition(0);
-    private bool IsCurrentAnimationFinished => StateInfo.normalizedTime >= 1f;
-    private bool IsLoopingAnimation =>
-            (CurrentAnimationState == IdleState) ||
-            (CurrentAnimationState == WalkState) ||
-            (CurrentAnimationState == RunState);
+    private int currentAnimationHash = -1;
+
+
+
+    // =============== Properties ===============
+    private bool ShouldFlip =>
+        previousX != movement.CurrentNormalizedVelocityIntX &&
+        movement.CurrentNormalizedVelocityIntX != 0;
+    private bool IsFlipableAnimation => flipableAnimations.Contains(CurrentAnimationState);
+    private bool IsOneShotAnimation => oneshotAnimations.Contains(CurrentAnimationState);
+    private bool IsPlayingOneShot => IsOneShotAnimation && !IsAnimationFinished;
     private AnimatorStateInfo StateInfo => anim.GetCurrentAnimatorStateInfo(0);
-    private bool IsAnimationHasVariant(int state) => HasVariantsState.ContainsKey(state);
+    private bool IsCurrentAnimation => StateInfo.shortNameHash == currentAnimationHash;
+    private bool IsAnimationFinished => IsCurrentAnimation && StateInfo.normalizedTime >= 1;
+    private bool IsThisAnimationFinished(AnimatorStateInfo stateInfo) => stateInfo.normalizedTime >= 1f;
+    private bool HasVariantAnimations(StateConfig stateConfig) => stateConfig.variantCount >= 1;
+    private string GetStateStringName(AnimationState state) => nameList[(int)state];
+    private void FlipAnimation() => root.transform.rotation *= new Quaternion(0f, -180f, 0f, 0f);
+    public AnimationState CurrentAnimationState => currentAnimationState;
+    public AnimationState PreviousAnimationState => previousAnimtionState;
 
 
+
+    // =============== Unity lifecycle methods ===============
     private void Awake()
     {
-        anim = GetRequiredComponent<Animator>();
-
-        movement = GetEntityRoot().GetComponent<MovementComponent>();
-
-        root = GetEntityRoot();
-
-        InitialVariantState();
+        InitaliStateConfig();
+        RegisterRequireComponent();
+        RegisterOptionalComponent();
     }
 
     private void Update()
     {
         HandleFlipAnimation();
-        HandleAnimationEndEvent();
-        UpdateAnimationState();
+        HandleCyclingAnimation();
     }
-    private void OnEnable()
+
+    private void OnEnable() => SubscribeEvents();
+
+    private void OnDisable() => UnsubscribeEvents();
+
+
+
+    // =============== Public methods ===============
+    //
+
+
+
+    // =============== Private methods ===============
+    private void InitaliStateConfig()
     {
-        if (root.TryGetComponent(out AttackController attack))
+
+        foreach (AnimationState state in Enum.GetValues(typeof(AnimationState)))
         {
-            attack.OnAttack += HandleAttack;
-        }
-    }
 
-    private void OnDisable()
-    {
-        if (root.TryGetComponent(out AttackController attack))
-        {
-            attack.OnAttack -= HandleAttack;
-        }
-    }
+            if (stateConfigList.TryGetValue(state, out StateConfig _))
+                continue;
 
-    private bool HasAnimationFinished(int state)
-    {
+            string stringName = GetStateStringName(state);
 
-        if (IsAnimationHasVariant(state))
-            state = currentAnimationVariant;
+            FieldInfo stateCount = GetType().GetField(
+                $"{stringName}VariantCount", BindingFlags.NonPublic | BindingFlags.Instance
+            );
 
-        if (IsAnimationTransitioning)
-            return false;
-
-        return StateInfo.shortNameHash == state &&
-               IsCurrentAnimationFinished;
-
-    }
-
-    private void HandleAnimationEndEvent()
-    {
-
-        if (!CanSendAnimationEndEvent)
-            return;
-
-        if (!TryGetCurrentAnimation(out AnimatorStateInfo stateInfo))
-            return;
-
-        if (HasAnimationCompletedNewLoop(stateInfo))
-            return;
-
-        //SendAnimationEndEvent();
-
-    }
-
-    private bool TryGetCurrentAnimation(out AnimatorStateInfo stateInfo)
-    {
-
-        stateInfo = StateInfo;
-
-        if (IsAnimationTransitioning)
-            return false;
-
-        int expectAnimation = CurrentAnimationState;
-
-        if (IsAnimationHasVariant(expectAnimation))
-            expectAnimation = currentAnimationVariant;
-
-        return stateInfo.shortNameHash == expectAnimation;
-
-    }
-
-    private bool HasAnimationCompletedNewLoop(AnimatorStateInfo stateInfo)
-    {
-
-        int completedLoops = Mathf.FloorToInt(stateInfo.normalizedTime);
-
-        if (completedLoops <= lastCompletedLoop)
-            return false;
-
-        lastCompletedLoop = completedLoops;
-        return true;
-
-    }
-
-    private AnimationType GetAnimationState(int state)
-    {
-
-        for (int i = 0; i < StateHashList.Length; i++)
-        {
-            if (state == StateHashList[i])
+            stateConfigList.Add(state, new StateConfig
             {
-                return (AnimationType)i;
-            }
+                name = stringName,
+                hashName = Animator.StringToHash(stringName),
+                variantCount = (int)stateCount.GetValue(this)
+            });
+
         }
 
-        throw new UnassignedReferenceException();
+    }
+
+    private void RegisterRequireComponent()
+    {
+
+        anim = GetRequiredComponent<Animator>();
+
+        root = GetEntityRoot().GetRequiredComponent<BaseBehaviour>();
 
     }
 
-    private void InitialVariantState()
+    private void RegisterOptionalComponent()
     {
-        static bool IsMoreThanOneVariant(int variantCount) => variantCount > 1;
 
-        if (IsMoreThanOneVariant(attackVariantCount))
-            HasVariantsState.Add(AttackState, attackVariantCount);
-
-        if (IsMoreThanOneVariant(idleVariantCount))
-            HasVariantsState.Add(IdleState, idleVariantCount);
+        movement = root.GetOptionalComponent<MovementComponent>();
 
     }
 
-    private bool ShouldFlip()
+    private void SubscribeEvents()
     {
-        if (movement == null)
-            return false;
+        AttackController attack = root.GetComponent<AttackController>();
 
-        if (!IsLoopingAnimation)
-            return false;
+        if (attack != null)
+        {
+            attack.OnAttack += HandleOnAttackEvent;
+        }
 
-        int x = movement.CurrentNormalizedVelocityIntX;
-
-        return (previousX != x) && (x != 0);
     }
 
-    private void HandleFlipAnimation()
+    private void UnsubscribeEvents()
     {
-        if (movement == null)
-            return;
+        AttackController attack = root.GetComponent<AttackController>();
 
-        if (!ShouldFlip())
-            return;
+        if (attack != null)
+        {
+            attack.OnAttack -= HandleOnAttackEvent;
+        }
+    }
+    private void HandleCyclingAnimation()
+    {
 
-        Transform entityTransform = GetEntityRoot().GetComponent<Transform>();
-
-        entityTransform.rotation *= new Quaternion(
-            0f,
-            -180f,
-            0f,
-            0f
+        Debug.Log(
+            $"Logical: {CurrentAnimationState} | " +
+            $"Animator: {StateInfo.shortNameHash} | " +
+            $"Progress: {StateInfo.normalizedTime}"
         );
 
-        previousX = movement.CurrentNormalizedVelocityIntX;
-
-    }
-    private void ChangeAnimationState(int state)
-    {
-
-        if (currentAnimationState == state)
-        {
-            return;
-        }
-
-        previousAnimationState = currentAnimationState;
-        currentAnimationState = state;
-
-        if (IsAnimationHasVariant(state))
-        {
-            state = GetAnimationStateVariant(state);
-        }
-
-        anim.Play(state);
-
-        lastCompletedLoop = 0;
-        sentAnimationEndEvent = false;
-    }
-
-    private void UpdateAnimationState()
-    {
-
-        if (!HasAnimationFinished(AttackState) && CurrentAnimationState == AttackState)
+        if (IsPlayingOneShot)
             return;
 
         if (movement != null)
         {
             if (movement.IsMoving)
             {
-                ChangeAnimationState(RunState);
+                ChangeCurrentAnimation(AnimationState.Run);
                 return;
             }
         }
 
-        ChangeAnimationState(IdleState);
+        ChangeCurrentAnimation(AnimationState.Idle);
 
     }
 
-    private int GetAnimationStateVariant(int state)
+    private bool ChangeCurrentAnimation(AnimationState state)
     {
-        if (HasVariantsState.TryGetValue(state, out int count))
-            return state;
 
-        int randomVariantNumber = Mathf.FloorToInt(UnityEngine.Random.Range(1, count + 1)); // Random call here
+        if (CurrentAnimationState == state)
+            return false;
 
-        int variantState = state;
+        if (!stateConfigList.TryGetValue(state, out StateConfig stateConfig))
+            return false;
 
-        static int StringToStateVariant(string stateName, int variantNumber)
-        {
-            return Animator.StringToHash($"{stateName}_{variantNumber}");
-        }
+        int stateHash = GetStateAnimation(stateConfig);
 
-        for (int i = 0; i < StateStringList.Length; i++)
-        {
-            if (state == StateHashList[i])
-            {
-                variantState = StringToStateVariant(StateStringList[i], randomVariantNumber);
-                break;
-            }   
-        }
+        anim.Play(stateHash, 0, 0f);
 
-        currentAnimationVariant = variantState;
+        currentAnimationHash = stateHash;
 
-        return variantState;
+        previousAnimtionState = CurrentAnimationState;
+        currentAnimationState = state;
+
+        return true;
 
     }
 
-    private void HandleAttack()
+    private int GetStateAnimation(StateConfig stateConfig)
     {
-        ChangeAnimationState(AttackState);
+
+        if (HasVariantAnimations(stateConfig))
+            return GetVariantAnimation(stateConfig);
+
+        return stateConfig.hashName;
+
+    }
+
+    private int GetVariantAnimation(StateConfig stateConfig)
+    {
+
+        int variantRandomNumber = UnityEngine.Random.Range(1, stateConfig.variantCount + 1);
+
+        static int GetVariantHashName(string stringName, int variantCount)
+        {
+            return Animator.StringToHash($"{stringName}_{variantCount}");
+        }
+
+        return GetVariantHashName(stateConfig.name, variantRandomNumber);
+
+    }
+
+    private void HandleFlipAnimation()
+    {
+
+        if (movement == null && IsFlipableAnimation)
+            return;
+
+        if (!ShouldFlip)
+            return;
+
+        FlipAnimation();
+
+        previousX = movement.CurrentNormalizedVelocityIntX;
+
+    }
+
+    private void HandleOnAttackEvent()
+    {
+
+        ChangeCurrentAnimation(AnimationState.Attack);
+
     }
 
 }

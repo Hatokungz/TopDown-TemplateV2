@@ -1,0 +1,27 @@
+public class AnimationController : BaseBehaviour
+{
+    // 1. Constants and static fields
+    private const int MAX_VARIANTS = 5;
+    private static readonly int IdleHash = Animator.StringToHash("Idle");
+
+    // 2. Serialized fields (Inspector)
+    [SerializeField] private Animator anim;
+
+    // 3. Private fields (Internal state)
+    private int currentAnimationState;
+    private AnimationParameters parameters = new();
+
+    // 4. Properties
+    public int CurrentAnimationState => currentAnimationState;
+    public bool IsAnimationTransitioning => anim.IsInTransition(0);
+
+    // 5. Unity lifecycle methods
+    private void Awake() { }
+    private void Update() { }
+
+    // 6. Public methods
+    public void PlayAnimation(int state) { }
+
+    // 7. Private methods
+    private void HandleAnimationEndEvent() { }
+}
