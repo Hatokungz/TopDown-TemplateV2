@@ -6,13 +6,16 @@ public class HurtboxComponent : BaseBehaviour
 {
     private EntityComponent owner;
     public event Action<DamageInfo> OnDamaged;
-    
-    private void Awake() => owner = GetRequiredComponentInParent<EntityComponent>();
+
+    private void Awake()
+    {
+        owner = GetEntityRoot().GetComponent<EntityComponent>();
+    }
     public void ReceiveDamage(DamageInfo damageInfo)
     {
         if (damageInfo == null)
             return;
-        if (damageInfo.sender == owner)
+        if (damageInfo.Sender == owner)
             return;
 
         OnDamaged?.Invoke(damageInfo);

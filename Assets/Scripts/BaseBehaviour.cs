@@ -52,7 +52,7 @@ public class BaseBehaviour : MonoBehaviour
     }
 
     // Optional
-    protected T GetOptionalComponent<T>() where T : Component
+    public T GetOptionalComponent<T>() where T : Component
     {
         TryGetComponent(out T component);
         return component;
@@ -70,4 +70,18 @@ public class BaseBehaviour : MonoBehaviour
 
     // Misc.
     protected bool IsPositiveFinite(float number) => (number > 0 && float.IsFinite(number));
+    protected BaseBehaviour GetEntityRoot()
+    {
+
+        EntityComponent entityId = GetComponentInParent<EntityComponent>();
+
+        if (entityId == null)
+        {
+            return null;
+        }
+
+        return entityId.GetComponent<BaseBehaviour>();
+
+    }
+    protected BaseBehaviour EntityRoot => GetEntityRoot();
 }

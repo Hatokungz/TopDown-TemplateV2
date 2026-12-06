@@ -19,6 +19,33 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
 
     private void Awake()
     {
+        InitialHealth();
+    }
+    private void OnEnable()
+    {
+
+        if (TryGetComponentInChildren(out HurtboxComponent hurtbox))
+        {
+            hurtbox.OnDamaged += HandleReveivedDamage;
+        }
+
+    }
+    private void OnDisable()
+    {
+
+        if (TryGetComponentInChildren(out HurtboxComponent hurtbox))
+        {
+            hurtbox.OnDamaged -= HandleReveivedDamage;
+        }
+
+    }
+    private void HandleReveivedDamage(DamageInfo damageInfo)
+    {
+        ApplyDamage(damageInfo.Amount);
+    }
+    private void InitialHealth()
+    {
+
         if (float.IsNaN(initialHealth) || float.IsInfinity(initialHealth))
         {
             Debug.LogWarning(
@@ -26,29 +53,11 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
             );
             initialHealth = 20f;
         }
+
         initialHealth = Mathf.Clamp(initialHealth, minimumMaxHealth, maximumMaxHealth);
         CurrentHealth = initialHealth;
         maxHealth = initialHealth;
-    }
-    private void OnEnable()
-    {
-        HurtboxComponent hurtbox = GetComponentInChildren<HurtboxComponent>();
-        if (hurtbox != null)
-        {
-            hurtbox.OnDamaged += HandleReveivedDamage;
-        }
-    }
-    private void OnDisable()
-    {
-        HurtboxComponent hurtbox = GetComponentInChildren<HurtboxComponent>();
-        if (hurtbox != null)
-        {
-            hurtbox.OnDamaged -= HandleReveivedDamage;
-        }
-    }
-    private void HandleReveivedDamage(DamageInfo damageInfo)
-    {
-        ApplyDamage(damageInfo.amount);
+
     }
 
     public bool ApplyDamage(float amount)

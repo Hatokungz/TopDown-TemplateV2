@@ -2,6 +2,7 @@ using NUnit.Framework.Internal;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+[RequireComponent(typeof(PlayerInput))]
 public class PlayerInputController : BaseBehaviour
 {
     private PlayerInput playerInput;
@@ -12,9 +13,13 @@ public class PlayerInputController : BaseBehaviour
     private void Awake()
     {
         playerInput = GetRequiredComponent<PlayerInput>();
-        movement = GetOptionalComponent<MovementComponent>();
-        health = GetOptionalComponent<HealthComponent>();
-        attack = GetOptionalComponent<AttackController>();
+    }
+
+    private void Update()
+    {
+        movement = GetEntityRoot().GetOptionalComponent<MovementComponent>();
+        health = GetEntityRoot().GetOptionalComponent<HealthComponent>();
+        attack = GetEntityRoot().GetOptionalComponent<AttackController>();
     }
 
     private void OnActionTriggered(InputAction.CallbackContext context)

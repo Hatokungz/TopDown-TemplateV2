@@ -2,11 +2,11 @@ using UnityEngine;
 
 public class DamageInfo
 {
-    public EntityComponent sender { get; private set; }
-    public float amount { get; private set; }
+    public EntityComponent Sender { get; private set; }
+    public float Amount { get; private set; }
     public DamageInfo(EntityComponent _sender, float _amount)
     {
-        sender = _sender;
-        amount = _amount;
+        Sender = _sender;
+        Amount = _amount;
     }
 }

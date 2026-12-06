@@ -11,18 +11,27 @@ public class MovementComponent : BaseBehaviour
     private bool triggeredEndMoving;
     private Vector2 movementInput;
     private Vector2 targetVelocity;
-    public Vector2 MovementInput => movementInput;
+
+    // Properties
     public Vector2 CurrentVelocity { get; private set; }
     public float SpeedMultiplier { get; set; } = 1f;
-    public float CurrentSpeed => CurrentVelocity.magnitude;
     public bool CanMove { get; private set; } = true;
+    public float CurrentSpeed => CurrentVelocity.magnitude;
+    public Vector2 MovementInput => movementInput;
     public bool IsMoving => CurrentVelocity.sqrMagnitude > 0.1f;
+    public int CurrentVelocityIntX => Mathf.RoundToInt(CurrentVelocity.x);
+    public int CurrentVelocityIntY => Mathf.RoundToInt(CurrentVelocity.y);
+    public Vector2 CurrentNormalizedVelocity => CurrentVelocity.normalized;
+    public int CurrentNormalizedVelocityIntX => Mathf.RoundToInt(CurrentNormalizedVelocity.x);
+    public int CurrentNormalizedVelocityIntY => Mathf.RoundToInt(CurrentNormalizedVelocity.y);
+
+    // Events
     public event Action OnStartMoving;
     public event Action OnEndMoving;
 
     private void Update()
     {
-        SendEvents();
+        TriggerMovementEvents();
     }
     private void FixedUpdate()
     {
@@ -38,6 +47,7 @@ public class MovementComponent : BaseBehaviour
         if (TryGetComponent(out HealthComponent health))
         {
             health.OnDeath += HandleDeath;
+            health.OnRevive += HandleRevive;
         }
     }
     private void OnDisable()
@@ -45,10 +55,11 @@ public class MovementComponent : BaseBehaviour
         if (TryGetComponent(out HealthComponent health))
         {
             health.OnDeath -= HandleDeath;
+            health.OnRevive -= HandleRevive;
         }
     }
     private void HandleDeath() => CanMove = false;
-    private void HandleReviveEnd() => CanMove = true;
+    private void HandleRevive() => CanMove = true;
     private void CalculateTargetVelocity()
     {
         if (!CanMove)
@@ -69,7 +80,7 @@ public class MovementComponent : BaseBehaviour
         );
     }
 
-    private void SendEvents()
+    private void TriggerMovementEvents()
     {
         if (IsMoving)
         {
@@ -89,10 +100,6 @@ public class MovementComponent : BaseBehaviour
         }
     }
 
-    /// <summary>
-    /// Sets the movement input, clamping its magnitude to a maximum of 1.
-    /// </summary>
-    /// <param name="input">The desired movement direction and magnitude.</param>
     public void SetMovementInput(Vector2 input)
     {
         movementInput = Vector2.ClampMagnitude(input, 1f);
