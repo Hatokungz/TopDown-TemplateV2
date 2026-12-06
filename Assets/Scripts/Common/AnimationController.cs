@@ -36,6 +36,9 @@ public class AnimationController : BaseBehaviour
     private readonly AnimationState[] oneshotAnimations = {
         AnimationState.Hurt, AnimationState.Death, AnimationState.Block, AnimationState.Attack
     };
+    private readonly AnimationState[] loopableAnimations ={
+        AnimationState.Idle, AnimationState.Walk, AnimationState.Run
+    };
 
 
 
@@ -68,6 +71,8 @@ public class AnimationController : BaseBehaviour
     private AnimationState previousAnimtionState = new();
     private int previousX = 1;
     private int currentAnimationHash;
+    private bool triggeredEvent;
+    private float lastCompletedLoop;
 
 
 
@@ -75,18 +80,24 @@ public class AnimationController : BaseBehaviour
     private bool ShouldFlip =>
         previousX != movement.CurrentNormalizedVelocityIntX &&
         movement.CurrentNormalizedVelocityIntX != 0;
+    private void FlipAnimation() => root.transform.rotation *= new Quaternion(0f, -180f, 0f, 0f);
+
     private bool IsFlipableAnimation => flipableAnimations.Contains(StateFromHash);
     private bool IsOneShotAnimation => oneshotAnimations.Contains(StateFromHash);
+    private bool IsLoopableAnimation => loopableAnimations.Contains(StateFromHash);
+
     private bool IsPlayingOneShot => IsOneShotAnimation && !IsAnimationFinished;
+    private AnimationState StateFromHash => stateHashMap[currentAnimationHash];
     private AnimatorStateInfo StateInfo => anim.GetCurrentAnimatorStateInfo(0);
     private bool IsCurrentAnimation => StateInfo.shortNameHash == currentAnimationHash;
     private bool IsAnimationFinished => IsCurrentAnimation && StateInfo.normalizedTime >= 1;
-    private AnimationState StateFromHash => stateHashMap[currentAnimationHash];
     private bool HasVariantAnimations(StateConfig stateConfig) => stateConfig.variantCount >= 1;
-    private string GetStateStringName(AnimationState state) => nameList[(int)state];
-    private void FlipAnimation() => root.transform.rotation *= new Quaternion(0f, -180f, 0f, 0f);
+
+    private bool CanTriggerEvent => !triggeredEvent;
+
     public AnimationState CurrentAnimationState => currentAnimationState;
     public AnimationState PreviousAnimationState => previousAnimtionState;
+    public event Action<AnimationState> OnAnimationEnd;
 
 
 
@@ -101,6 +112,7 @@ public class AnimationController : BaseBehaviour
     private void Update()
     {
         HandleFlipAnimation();
+        HandleAnimationEndEvent();
         HandleCyclingAnimation();
     }
 
@@ -139,7 +151,7 @@ public class AnimationController : BaseBehaviour
 
     private StateConfig InitialStateConfig(AnimationState state)
     {
-        string stringName = GetStateStringName(state);
+        string stringName = nameList[(int)state];
 
         FieldInfo field = GetType().GetField(
                 $"{stringName}VariantCount",
@@ -286,8 +298,10 @@ public class AnimationController : BaseBehaviour
 
         anim.Play(stateHash, 0, 0f);
 
-        currentAnimationHash = stateHash;
+        lastCompletedLoop = 0f;
+        triggeredEvent = false;
 
+        currentAnimationHash = stateHash;
         previousAnimtionState = CurrentAnimationState;
         currentAnimationState = state;
 
@@ -338,6 +352,68 @@ public class AnimationController : BaseBehaviour
     {
 
         ChangeCurrentAnimation(AnimationState.Attack);
+
+    }
+
+    private void HandleAnimationEndEvent()
+    {
+
+        AnimatorStateInfo stateInfo = StateInfo;
+
+        if (!HasAnimationFinished(stateInfo))
+            return;
+
+        if (!CanTriggerEvent)
+            return;
+
+        TriggerAnimationEndEvent();
+
+    }
+
+    private bool HasAnimationFinished(AnimatorStateInfo stateInfo)
+    {
+
+        if (IsLoopableAnimation)
+            return HasCompletedNewLoop(stateInfo);
+
+        if (!IsAnimationFinished)
+        {
+
+            return false;
+
+        }
+
+        return true;
+
+    }
+
+    private bool HasCompletedNewLoop(AnimatorStateInfo stateInfo)
+    {
+
+        int completedLoops = Mathf.FloorToInt(stateInfo.normalizedTime);
+
+        bool CompletedLoop = completedLoops > lastCompletedLoop;
+        if (!CompletedLoop)
+        {
+
+            return false;
+
+        }
+
+        lastCompletedLoop = completedLoops;
+        triggeredEvent = false;
+        return true;
+
+    }
+
+    private void TriggerAnimationEndEvent()
+    {
+
+        if (OnAnimationEnd == null)
+            return;
+
+        OnAnimationEnd.Invoke(CurrentAnimationState);
+        triggeredEvent = true;
 
     }
 

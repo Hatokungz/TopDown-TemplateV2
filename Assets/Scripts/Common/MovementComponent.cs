@@ -44,20 +44,49 @@ public class MovementComponent : BaseBehaviour
     }
     private void OnEnable()
     {
+
         if (TryGetComponent(out HealthComponent health))
         {
             health.OnDeath += HandleDeath;
             health.OnRevive += HandleRevive;
         }
+
+        if (TryGetComponentInChildren(out AnimationController anim))
+        {
+            anim.OnAnimationEnd += HandleOnAnimationEnd;
+        }
+
+        if (TryGetComponent(out AttackController attack))
+        {
+            attack.OnAttack += HandleOnBeginAttack;
+        }
+
     }
     private void OnDisable()
     {
+
         if (TryGetComponent(out HealthComponent health))
         {
             health.OnDeath -= HandleDeath;
             health.OnRevive -= HandleRevive;
         }
+
+        if (TryGetComponentInChildren(out AnimationController anim))
+        {
+            anim.OnAnimationEnd -= HandleOnAnimationEnd;
+        }
+
+        if (TryGetComponent(out AttackController attack))
+        {
+            attack.OnAttack -= HandleOnBeginAttack;
+        }
+
     }
+    public void SetMovementInput(Vector2 input)
+    {
+        movementInput = Vector2.ClampMagnitude(input, 1f);
+    }
+
     private void HandleDeath() => CanMove = false;
     private void HandleRevive() => CanMove = true;
     private void CalculateTargetVelocity()
@@ -100,9 +129,22 @@ public class MovementComponent : BaseBehaviour
         }
     }
 
-    public void SetMovementInput(Vector2 input)
+    private void HandleOnAnimationEnd(AnimationState animationState)
     {
-        movementInput = Vector2.ClampMagnitude(input, 1f);
+        
+        if (animationState == AnimationState.Attack)
+        {
+            SpeedMultiplier = 1f;
+        }
+
+    }
+
+    private void HandleOnBeginAttack()
+    {
+
+        float minimumValue = 0.25f;
+        SpeedMultiplier = Mathf.Max(SpeedMultiplier * 0.25f, minimumValue);
+
     }
 
 }
