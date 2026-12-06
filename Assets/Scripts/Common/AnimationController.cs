@@ -62,11 +62,12 @@ public class AnimationController : BaseBehaviour
 
 
     // =============== Private fields ===============
-    private Dictionary<AnimationState, StateConfig> stateConfigList = new();
+    private Dictionary<AnimationState, StateConfig> stateConfigMap = new();
+    private Dictionary<int, AnimationState> stateHashMap = new();
     private AnimationState currentAnimationState = new();
     private AnimationState previousAnimtionState = new();
     private int previousX = 1;
-    private int currentAnimationHash = -1;
+    private int currentAnimationHash;
 
 
 
@@ -74,13 +75,13 @@ public class AnimationController : BaseBehaviour
     private bool ShouldFlip =>
         previousX != movement.CurrentNormalizedVelocityIntX &&
         movement.CurrentNormalizedVelocityIntX != 0;
-    private bool IsFlipableAnimation => flipableAnimations.Contains(CurrentAnimationState);
-    private bool IsOneShotAnimation => oneshotAnimations.Contains(CurrentAnimationState);
+    private bool IsFlipableAnimation => flipableAnimations.Contains(StateFromHash);
+    private bool IsOneShotAnimation => oneshotAnimations.Contains(StateFromHash);
     private bool IsPlayingOneShot => IsOneShotAnimation && !IsAnimationFinished;
     private AnimatorStateInfo StateInfo => anim.GetCurrentAnimatorStateInfo(0);
     private bool IsCurrentAnimation => StateInfo.shortNameHash == currentAnimationHash;
     private bool IsAnimationFinished => IsCurrentAnimation && StateInfo.normalizedTime >= 1;
-    private bool IsThisAnimationFinished(AnimatorStateInfo stateInfo) => stateInfo.normalizedTime >= 1f;
+    private AnimationState StateFromHash => stateHashMap[currentAnimationHash];
     private bool HasVariantAnimations(StateConfig stateConfig) => stateConfig.variantCount >= 1;
     private string GetStateStringName(AnimationState state) => nameList[(int)state];
     private void FlipAnimation() => root.transform.rotation *= new Quaternion(0f, -180f, 0f, 0f);
@@ -92,9 +93,9 @@ public class AnimationController : BaseBehaviour
     // =============== Unity lifecycle methods ===============
     private void Awake()
     {
-        InitaliStateConfig();
         RegisterRequireComponent();
         RegisterOptionalComponent();
+        InitialAnimationState();
     }
 
     private void Update()
@@ -115,30 +116,106 @@ public class AnimationController : BaseBehaviour
 
 
     // =============== Private methods ===============
-    private void InitaliStateConfig()
+    private void InitialAnimationState()
     {
 
         foreach (AnimationState state in Enum.GetValues(typeof(AnimationState)))
         {
 
-            if (stateConfigList.TryGetValue(state, out StateConfig _))
+            if (stateConfigMap.TryGetValue(state, out StateConfig _))
                 continue;
 
-            string stringName = GetStateStringName(state);
+            StateConfig stateConfig = InitialStateConfig(state);
 
-            FieldInfo stateCount = GetType().GetField(
-                $"{stringName}VariantCount", BindingFlags.NonPublic | BindingFlags.Instance
-            );
+            stateConfigMap.Add(state, stateConfig);
 
-            stateConfigList.Add(state, new StateConfig
-            {
-                name = stringName,
-                hashName = Animator.StringToHash(stringName),
-                variantCount = (int)stateCount.GetValue(this)
-            });
+            InitialStartHashAnimation(stateConfig.hashName);
+
+            InitialStateHashMap(state, stateConfig);
 
         }
 
+    }
+
+    private StateConfig InitialStateConfig(AnimationState state)
+    {
+        string stringName = GetStateStringName(state);
+
+        FieldInfo field = GetType().GetField(
+                $"{stringName}VariantCount",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+
+        if (field == null || field.FieldType != typeof(int))
+            throw new InvalidOperationException($"Missing int field: {stringName}VariantCount");
+
+        int hashName = Animator.StringToHash(stringName);
+        int variantCount = (int)field.GetValue(this);
+
+        return new StateConfig
+        {
+            name = stringName,
+            hashName = hashName,
+            variantCount = variantCount
+        };
+    }
+
+    private void InitialStateHashMap(AnimationState state, StateConfig stateConfig)
+    {
+
+        string stringName = stateConfig.name;
+        int hashName = stateConfig.hashName;
+        int variantCount = stateConfig.variantCount;
+
+        bool HasVariantAnimations = variantCount > 0;
+        if (HasVariantAnimations)
+        {
+            for (int i = 0; i < variantCount; i++)
+            {
+
+                string variantName = $"{stringName}_{i + 1}";
+
+                int variantHash = Animator.StringToHash(variantName);
+
+                if (!anim.HasState(0, variantHash))
+                {
+                    Debug.LogWarning($"Unable to find '{variantName}' in animator.");
+                    continue;
+                }
+
+                if (!stateHashMap.TryGetValue(variantHash, out AnimationState _))
+                    stateHashMap.Add(variantHash, state);
+
+                InitialStartHashAnimation(variantHash);
+
+            }
+        }
+        else
+        {
+
+            if (stateHashMap.TryGetValue(hashName, out AnimationState _))
+                return;
+
+            if (!anim.HasState(0, hashName))
+            {
+                Debug.LogWarning($"Unable to find '{hashName}' in animator.");
+                return;
+            }
+
+            stateHashMap.Add(hashName, state);
+
+        }
+
+    }
+
+    private void InitialStartHashAnimation(int newHash)
+    {
+        if (anim.HasState(0, currentAnimationHash))
+            return;
+
+        if (!anim.HasState(0, newHash))
+            return;
+
+        currentAnimationHash = newHash;
     }
 
     private void RegisterRequireComponent()
@@ -180,12 +257,6 @@ public class AnimationController : BaseBehaviour
     private void HandleCyclingAnimation()
     {
 
-        Debug.Log(
-            $"Logical: {CurrentAnimationState} | " +
-            $"Animator: {StateInfo.shortNameHash} | " +
-            $"Progress: {StateInfo.normalizedTime}"
-        );
-
         if (IsPlayingOneShot)
             return;
 
@@ -208,7 +279,7 @@ public class AnimationController : BaseBehaviour
         if (CurrentAnimationState == state)
             return false;
 
-        if (!stateConfigList.TryGetValue(state, out StateConfig stateConfig))
+        if (!stateConfigMap.TryGetValue(state, out StateConfig stateConfig))
             return false;
 
         int stateHash = GetStateAnimation(stateConfig);
@@ -251,7 +322,7 @@ public class AnimationController : BaseBehaviour
     private void HandleFlipAnimation()
     {
 
-        if (movement == null && IsFlipableAnimation)
+        if (movement == null || !IsFlipableAnimation)
             return;
 
         if (!ShouldFlip)
