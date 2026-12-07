@@ -1,0 +1,13 @@
+{
+  "effects": [
+    {
+      "id": "combat_move_penalty",
+      "effectType": "Debuff",
+      "affectedStat": "MovementSpeed",
+      "modifierType": "Cap",
+      "value": 0.5,
+      "duration": 2.0,
+      "priority": 0
+    }
+  ]
+}

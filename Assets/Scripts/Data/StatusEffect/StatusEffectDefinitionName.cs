@@ -1,4 +1,0 @@
-public enum StatusEffectDefinitionName
-{
-    CombatMovePenalty
-}

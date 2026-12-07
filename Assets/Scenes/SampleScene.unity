@@ -683,6 +683,7 @@ GameObject:
   - component: {fileID: 1435528179}
   - component: {fileID: 1435528182}
   - component: {fileID: 1435528181}
+  - component: {fileID: 1435528183}
   m_Layer: 0
   m_Name: Entity
   m_TagString: Untagged
@@ -836,6 +837,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MovementComponent
   baseSpeed: 2
   accelerationRate: 8
+--- !u!114 &1435528183
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1435528167}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8468f4398e94b94e81dfb16a251b08a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EffectManager
 --- !u!1 &1977067629
 GameObject:
   m_ObjectHideFlags: 0
