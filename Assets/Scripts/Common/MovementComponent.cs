@@ -2,16 +2,13 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class MovementComponent : BaseBehaviour, IStatusEffectTargetable
+public class MovementComponent : BaseBehaviour
 {
 
     const float MAXIMUM_SPEED_POSSIBLE = 6f;
     const float MINIMUM_SPEED_POSSIBLE = 0f;
     const float BASE_MOVE_SPEED = 2f;
 
-
-
-    private StatusEffectDataBase effectDataBase;
 
 
 
@@ -58,22 +55,22 @@ public class MovementComponent : BaseBehaviour, IStatusEffectTargetable
 
             foreach ((int _, StatusEffect effect) in statusEffects)
             {
-                switch (effect.Type)
+                switch (effect.ModifierType)
                 {
 
-                    case StatusEffectType.Multiplier:
+                    case StatModifierType.Multiplier:
                         multiplier *= effect.Value;
                         break;
 
-                    case StatusEffectType.FlatBonus:
+                    case StatModifierType.FlatBonus:
                         flat += effect.Value;
                         break;
 
-                    case StatusEffectType.Cap:
+                    case StatModifierType.Cap:
                         cap = Mathf.Min(cap, effect.Value);
                         break;
 
-                    case StatusEffectType.Override:
+                    case StatModifierType.Override:
                         if (effect.EffectPriority > highestPriority)
                         {
                             overrideValue = effect.Value;
@@ -122,18 +119,6 @@ public class MovementComponent : BaseBehaviour, IStatusEffectTargetable
     public void SetMovementInput(Vector2 input)
     {
         movementInput = Vector2.ClampMagnitude(input, 1f);
-    }
-    public void AddEffect(StatusEffect effect)
-    {
-
-        // need implement
-
-    }
-    public void RemoveEffect(StatusEffect effect)
-    {
-
-        // need implement
-
     }
 
 
