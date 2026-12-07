@@ -10,6 +10,7 @@ public class AnimationController : BaseBehaviour
     // =============== Constants ===============
     const float MAXIMUM_ANIMATION_SPEED = 3f;
     const float MINIMUM_ANIMATION_SPEED = 0.75f;
+    const float BASE_ANIMATION_SPEED = 1f;
     private readonly string[] nameList = {
         "idle", "walk", "run", "hurt", "death", "block", "jump", "attack"
     };
@@ -406,6 +407,12 @@ public class AnimationController : BaseBehaviour
     {
         if (movement == null)
             return;
+
+        if (CurrentAnimationState == AnimationState.Attack)
+        {
+            anim.speed = BASE_ANIMATION_SPEED;
+            return;
+        }
 
         float animationSpeed;
         float baseSpeed = movement.BaseInitialSpeed;
