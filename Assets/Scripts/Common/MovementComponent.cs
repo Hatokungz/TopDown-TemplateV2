@@ -1,20 +1,34 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class MovementComponent : BaseBehaviour
 {
+
+    const float MAXIMUM_SPEED_POSIBLE = 16f;
+    const float ATTACK_MOVE_SPEED_CAPS = 0.1f;
+
+
+
+
     [Header("Movement Setting")]
     [SerializeField] private float baseSpeed = 2f;
-    [SerializeField] private float maxSpeed = 6f;
+    [SerializeField] private float maximumSpeed = 6f;
     [SerializeField] private float accelerationRate = 8f;
+
+
+
+    private List<float> speedModifiers = new();
+    private List<float> speedCaps = new();
     private bool triggeredStartMoving;
     private bool triggeredEndMoving;
     private Vector2 movementInput;
     private Vector2 targetVelocity;
 
+
+
     // Properties
     public Vector2 CurrentVelocity { get; private set; }
-    public float SpeedMultiplier { get; set; } = 1f;
     public bool CanMove { get; private set; } = true;
     public float CurrentSpeed => CurrentVelocity.magnitude;
     public Vector2 MovementInput => movementInput;
@@ -24,11 +38,24 @@ public class MovementComponent : BaseBehaviour
     public Vector2 CurrentNormalizedVelocity => CurrentVelocity.normalized;
     public int CurrentNormalizedVelocityIntX => Mathf.RoundToInt(CurrentNormalizedVelocity.x);
     public int CurrentNormalizedVelocityIntY => Mathf.RoundToInt(CurrentNormalizedVelocity.y);
+    private void HandleDeath() => CanMove = false;
+    private void HandleRevive() => CanMove = true;
+
+
+
 
     // Events
     public event Action OnStartMoving;
     public event Action OnEndMoving;
 
+
+
+
+
+    private void Awake()
+    {
+        speedCaps.Add(maximumSpeed);
+    }
     private void Update()
     {
         TriggerMovementEvents();
@@ -37,12 +64,21 @@ public class MovementComponent : BaseBehaviour
     {
         UpdateMovement();
     }
-    private void UpdateMovement()
+
+    private void OnEnable() => SubscribeEvents();
+
+    private void OnDisable() => UnsubscribeEvents();
+
+
+
+    public void SetMovementInput(Vector2 input)
     {
-        CalculateTargetVelocity();
-        ApplyMovement();
+        movementInput = Vector2.ClampMagnitude(input, 1f);
     }
-    private void OnEnable()
+
+
+
+    private void SubscribeEvents()
     {
 
         if (TryGetComponent(out HealthComponent health))
@@ -62,7 +98,7 @@ public class MovementComponent : BaseBehaviour
         }
 
     }
-    private void OnDisable()
+    private void UnsubscribeEvents()
     {
 
         if (TryGetComponent(out HealthComponent health))
@@ -82,13 +118,32 @@ public class MovementComponent : BaseBehaviour
         }
 
     }
-    public void SetMovementInput(Vector2 input)
+    private void UpdateMovement()
     {
-        movementInput = Vector2.ClampMagnitude(input, 1f);
+        CalculateTargetVelocity();
+        ApplyMovement();
     }
 
-    private void HandleDeath() => CanMove = false;
-    private void HandleRevive() => CanMove = true;
+    private float GetCurrentSpeed()
+    {
+
+        float multiplier = 1f;
+        float cap = Mathf.Min(MAXIMUM_SPEED_POSIBLE, maximumSpeed);
+
+        foreach (float modifier in speedModifiers)
+        {
+            multiplier *= modifier;
+        }
+
+        foreach (float value in speedCaps)
+        {
+            cap = Mathf.Min(cap, value);
+        }
+
+        return Mathf.Clamp(baseSpeed * multiplier, 0f, cap);
+
+    }
+
     private void CalculateTargetVelocity()
     {
         if (!CanMove)
@@ -96,8 +151,8 @@ public class MovementComponent : BaseBehaviour
             targetVelocity = Vector2.zero;
             return;
         }
-        float _speed = Mathf.Min(baseSpeed * Mathf.Max(SpeedMultiplier, 0), maxSpeed);
-        targetVelocity = movementInput * _speed;
+
+        targetVelocity = movementInput * GetCurrentSpeed();
     }
     private void ApplyMovement()
     {
@@ -131,10 +186,10 @@ public class MovementComponent : BaseBehaviour
 
     private void HandleOnAnimationEnd(AnimationState animationState)
     {
-        
+
         if (animationState == AnimationState.Attack)
         {
-            SpeedMultiplier = 1f;
+            speedCaps.Remove(ATTACK_MOVE_SPEED_CAPS);
         }
 
     }
@@ -142,8 +197,7 @@ public class MovementComponent : BaseBehaviour
     private void HandleOnBeginAttack()
     {
 
-        float minimumValue = 0.25f;
-        SpeedMultiplier = Mathf.Max(SpeedMultiplier * 0.25f, minimumValue);
+        speedCaps.Add(ATTACK_MOVE_SPEED_CAPS);
 
     }
 
