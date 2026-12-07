@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public class HealthComponent : BaseBehaviour, IDamageable, IHealable
+public class HealthComponent : BaseBehaviour, IDamagable, IHealable
 {
     [Header("Health Settings")]
     [SerializeField] private float initialHealth = 20f;
@@ -111,14 +111,4 @@ public class HealthComponent : BaseBehaviour, IDamageable, IHealable
         OnRevive?.Invoke();
         return true;
     }
-}
-
-public interface IDamageable
-{
-    bool ApplyDamage(float amount);
-}
-
-public interface IHealable
-{
-    bool ApplyHeal(float amount);
 }

@@ -4,25 +4,6 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
-public enum AnimationState
-{
-    Idle,
-    Walk,
-    Run,
-    Hurt,
-    Death,
-    Block,
-    Jump,
-    Attack,
-}
-
-public struct StateConfig
-{
-    public string name;
-    public int hashName;
-    public int variantCount;
-}
-
 public class AnimationController : BaseBehaviour
 {
 

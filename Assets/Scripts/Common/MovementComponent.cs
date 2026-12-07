@@ -2,25 +2,27 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class MovementComponent : BaseBehaviour
+public class MovementComponent : BaseBehaviour, IStatusEffectTargetable
 {
 
-    const float MAXIMUM_SPEED_POSIBLE = 6f;
-    const float ATTACK_MOVE_SPEED_CAPS = 0.1f;
+    const float MAXIMUM_SPEED_POSSIBLE = 6f;
+    const float MINIMUM_SPEED_POSSIBLE = 0f;
     const float BASE_MOVE_SPEED = 2f;
 
+
+
+    private StatusEffectDataBase effectDataBase;
 
 
 
     [Header("Movement Setting")]
     [SerializeField] private float baseSpeed = BASE_MOVE_SPEED;
-    [SerializeField] private float maximumSpeed = 4f;
     [SerializeField] private float accelerationRate = 8f;
 
 
 
-    private List<float> speedModifiers = new();
-    private List<float> speedCaps = new();
+    private Dictionary<int, StatusEffect> statusEffects = new();
+    public IReadOnlyDictionary<int, StatusEffect> StatusEffects => statusEffects;
     private bool triggeredStartMoving;
     private bool triggeredEndMoving;
     private Vector2 movementInput;
@@ -30,10 +32,9 @@ public class MovementComponent : BaseBehaviour
 
     // Properties
     public float BaseInitialSpeed => BASE_MOVE_SPEED;
-    public float MaximunSpeedPosible => MAXIMUM_SPEED_POSIBLE;
+    public float MaximunSpeedPosible => MAXIMUM_SPEED_POSSIBLE;
     public Vector2 CurrentVelocity { get; private set; }
     public bool CanMove { get; private set; } = true;
-    public float CurrentSpeed => CurrentVelocity.magnitude;
     public Vector2 MovementInput => movementInput;
     public bool IsMoving => CurrentVelocity.sqrMagnitude > 0.1f;
     public int CurrentVelocityIntX => Mathf.RoundToInt(CurrentVelocity.x);
@@ -43,6 +44,54 @@ public class MovementComponent : BaseBehaviour
     public int CurrentNormalizedVelocityIntY => Mathf.RoundToInt(CurrentNormalizedVelocity.y);
     private void HandleDeath() => CanMove = false;
     private void HandleRevive() => CanMove = true;
+    public float CurrentSpeed
+    {
+        get
+        {
+            float multiplier = 1f;
+            float flat = 0f;
+            float cap = MAXIMUM_SPEED_POSSIBLE;
+
+            bool hasOverride = false;
+            int highestPriority = int.MinValue;
+            float overrideValue = 0f;
+
+            foreach ((int _, StatusEffect effect) in statusEffects)
+            {
+                switch (effect.Type)
+                {
+
+                    case StatusEffectType.Multiplier:
+                        multiplier *= effect.Value;
+                        break;
+
+                    case StatusEffectType.FlatBonus:
+                        flat += effect.Value;
+                        break;
+
+                    case StatusEffectType.Cap:
+                        cap = Mathf.Min(cap, effect.Value);
+                        break;
+
+                    case StatusEffectType.Override:
+                        if (effect.EffectPriority > highestPriority)
+                        {
+                            overrideValue = effect.Value;
+                            hasOverride = true;
+                            highestPriority = effect.EffectPriority;
+                        }
+                        break;
+
+                }
+            }
+
+            if (hasOverride)
+                return Mathf.Clamp(overrideValue, MINIMUM_SPEED_POSSIBLE, MAXIMUM_SPEED_POSSIBLE);
+
+            return Mathf.Clamp((baseSpeed * multiplier) + flat / 100, MINIMUM_SPEED_POSSIBLE, cap);
+
+        }
+    }
 
 
 
@@ -73,6 +122,18 @@ public class MovementComponent : BaseBehaviour
     public void SetMovementInput(Vector2 input)
     {
         movementInput = Vector2.ClampMagnitude(input, 1f);
+    }
+    public void AddEffect(StatusEffect effect)
+    {
+
+        // need implement
+
+    }
+    public void RemoveEffect(StatusEffect effect)
+    {
+
+        // need implement
+
     }
 
 
@@ -123,29 +184,6 @@ public class MovementComponent : BaseBehaviour
         ApplyMovement();
     }
 
-    private float GetCurrentSpeed()
-    {
-        speedCaps.Add(maximumSpeed);
-
-        float multiplier = 1f;
-        float cap = Mathf.Min(MAXIMUM_SPEED_POSIBLE, maximumSpeed);
-
-        foreach (float modifier in speedModifiers)
-        {
-            multiplier *= modifier;
-        }
-
-        foreach (float value in speedCaps)
-        {
-            cap = Mathf.Min(cap, value);
-        }
-
-        speedCaps.Remove(maximumSpeed);
-
-        return Mathf.Clamp(baseSpeed * multiplier, 0f, cap);
-
-    }
-
     private void CalculateTargetVelocity()
     {
         if (!CanMove && movementInput == Vector2.zero)
@@ -154,7 +192,7 @@ public class MovementComponent : BaseBehaviour
             return;
         }
 
-        targetVelocity = movementInput * GetCurrentSpeed();
+        targetVelocity = movementInput * CurrentSpeed;
     }
     private void ApplyMovement()
     {
@@ -191,7 +229,7 @@ public class MovementComponent : BaseBehaviour
 
         if (animationState == AnimationState.Attack)
         {
-            speedCaps.Remove(ATTACK_MOVE_SPEED_CAPS);
+            //RemoveEffect();
         }
 
     }
@@ -199,7 +237,7 @@ public class MovementComponent : BaseBehaviour
     private void HandleOnBeginAttack()
     {
 
-        speedCaps.Add(ATTACK_MOVE_SPEED_CAPS);
+        //AddEffect();
 
     }
 
