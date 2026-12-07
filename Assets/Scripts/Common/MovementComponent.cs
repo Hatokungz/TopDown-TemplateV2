@@ -5,15 +5,16 @@ using UnityEngine;
 public class MovementComponent : BaseBehaviour
 {
 
-    const float MAXIMUM_SPEED_POSIBLE = 16f;
+    const float MAXIMUM_SPEED_POSIBLE = 6f;
     const float ATTACK_MOVE_SPEED_CAPS = 0.1f;
+    const float BASE_MOVE_SPEED = 2f;
 
 
 
 
     [Header("Movement Setting")]
-    [SerializeField] private float baseSpeed = 2f;
-    [SerializeField] private float maximumSpeed = 6f;
+    [SerializeField] private float baseSpeed = BASE_MOVE_SPEED;
+    [SerializeField] private float maximumSpeed = 4f;
     [SerializeField] private float accelerationRate = 8f;
 
 
@@ -28,6 +29,8 @@ public class MovementComponent : BaseBehaviour
 
 
     // Properties
+    public float BaseInitialSpeed => BASE_MOVE_SPEED;
+    public float MaximunSpeedPosible => MAXIMUM_SPEED_POSIBLE;
     public Vector2 CurrentVelocity { get; private set; }
     public bool CanMove { get; private set; } = true;
     public float CurrentSpeed => CurrentVelocity.magnitude;
@@ -52,10 +55,6 @@ public class MovementComponent : BaseBehaviour
 
 
 
-    private void Awake()
-    {
-        speedCaps.Add(maximumSpeed);
-    }
     private void Update()
     {
         TriggerMovementEvents();
@@ -126,6 +125,7 @@ public class MovementComponent : BaseBehaviour
 
     private float GetCurrentSpeed()
     {
+        speedCaps.Add(maximumSpeed);
 
         float multiplier = 1f;
         float cap = Mathf.Min(MAXIMUM_SPEED_POSIBLE, maximumSpeed);
@@ -140,13 +140,15 @@ public class MovementComponent : BaseBehaviour
             cap = Mathf.Min(cap, value);
         }
 
+        speedCaps.Remove(maximumSpeed);
+
         return Mathf.Clamp(baseSpeed * multiplier, 0f, cap);
 
     }
 
     private void CalculateTargetVelocity()
     {
-        if (!CanMove)
+        if (!CanMove && movementInput == Vector2.zero)
         {
             targetVelocity = Vector2.zero;
             return;

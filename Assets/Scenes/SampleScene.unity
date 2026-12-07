@@ -679,9 +679,9 @@ GameObject:
   - component: {fileID: 1435528172}
   - component: {fileID: 1435528174}
   - component: {fileID: 1435528180}
-  - component: {fileID: 1435528176}
   - component: {fileID: 1435528177}
   - component: {fileID: 1435528179}
+  - component: {fileID: 1435528182}
   - component: {fileID: 1435528181}
   m_Layer: 0
   m_Name: Entity
@@ -773,21 +773,6 @@ CapsuleCollider2D:
   m_Offset: {x: -0.0010560006, y: 0.0798513}
   m_Size: {x: 0.28570777, y: 0.5184257}
   m_Direction: 0
---- !u!114 &1435528176
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1435528167}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 61e772884600c0641acb8672cdf8857c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MovementComponent
-  baseSpeed: 2
-  maxSpeed: 6
-  accelerationRate: 8
 --- !u!114 &1435528177
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -837,6 +822,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3fb25b89caea75d42a85875681b248d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AttackController
+--- !u!114 &1435528182
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1435528167}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61e772884600c0641acb8672cdf8857c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MovementComponent
+  baseSpeed: 2
+  maximumSpeed: 4
+  accelerationRate: 8
 --- !u!1 &1977067629
 GameObject:
   m_ObjectHideFlags: 0

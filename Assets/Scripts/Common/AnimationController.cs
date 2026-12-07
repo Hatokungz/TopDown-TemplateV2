@@ -27,6 +27,8 @@ public class AnimationController : BaseBehaviour
 {
 
     // =============== Constants ===============
+    const float MAXIMUM_ANIMATION_SPEED = 3f;
+    const float MINIMUM_ANIMATION_SPEED = 0.75f;
     private readonly string[] nameList = {
         "idle", "walk", "run", "hurt", "death", "block", "jump", "attack"
     };
@@ -39,6 +41,7 @@ public class AnimationController : BaseBehaviour
     private readonly AnimationState[] loopableAnimations ={
         AnimationState.Idle, AnimationState.Walk, AnimationState.Run
     };
+
 
 
 
@@ -112,6 +115,7 @@ public class AnimationController : BaseBehaviour
     private void Update()
     {
         HandleFlipAnimation();
+        CalculateAnimationSpeed();
         HandleAnimationEndEvent();
         HandleCyclingAnimation();
     }
@@ -415,6 +419,28 @@ public class AnimationController : BaseBehaviour
         OnAnimationEnd.Invoke(CurrentAnimationState);
         triggeredEvent = true;
 
+    }
+
+    private void CalculateAnimationSpeed()
+    {
+        if (movement == null)
+            return;
+
+        float animationSpeed;
+        float baseSpeed = movement.BaseInitialSpeed;
+        float maximumSpeed = movement.MaximunSpeedPosible;
+        float currentSpeed = movement.CurrentSpeed;
+
+        if (currentSpeed <= baseSpeed)
+        {
+            animationSpeed = Mathf.Lerp(MINIMUM_ANIMATION_SPEED, 1f, currentSpeed / baseSpeed);
+        }
+        else
+        {
+            animationSpeed = Mathf.Lerp(1f, MAXIMUM_ANIMATION_SPEED, (currentSpeed - baseSpeed) / (maximumSpeed - baseSpeed));
+        }
+
+        anim.speed = animationSpeed;
     }
 
 }
