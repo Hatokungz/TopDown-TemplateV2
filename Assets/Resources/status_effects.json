@@ -6,7 +6,25 @@
       "affectedStat": "MovementSpeed",
       "modifierType": "Cap",
       "value": 0.1,
-      "duration": 2.0,
+      "duration": -1,
+      "priority": 0
+    },
+    {
+      "id": "walk_mode",
+      "effectType": "State",
+      "affectedStat": "MovementSpeed",
+      "modifierType": "Cap",
+      "value": 0.75,
+      "duration": -1,
+      "priority": 0
+    },
+    {
+      "id": "sprint_mode",
+      "effectType": "State",
+      "affectedStat": "MovementSpeed",
+      "modifierType": "Multiplier",
+      "value": 1.75,
+      "duration": -1,
       "priority": 0
     }
   ]

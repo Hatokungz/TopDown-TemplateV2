@@ -24,28 +24,66 @@ public class PlayerInputController : BaseBehaviour
 
     private void OnActionTriggered(InputAction.CallbackContext context)
     {
+        bool IsPerform() => context.performed;
+        static bool IsNullReferance(Component component) => component == null;
+
         switch (context.action.name)
         {
             case "Move":
-                if (movement == null)
+
+                if (IsNullReferance(movement))
                     return;
+
                 movement.SetMovementInput(context.ReadValue<Vector2>());
+
                 break;
 
             case "Interact":
-                if (!context.performed)
+
+                if (IsNullReferance(health))
                     return;
-                if (health == null)
+
+                if (!IsPerform())
                     return;
+
                 health.Revive(1f);
+
+                break;
+
+            case "Walk":
+
+                if (IsNullReferance(movement))
+                    return;
+
+                if (!IsPerform())
+                    return;
+
+                movement.ToggleWalk();
+
+                break;
+
+            case "Sprint":
+
+                if (IsNullReferance(movement))
+                    return;
+
+                if (!IsPerform())
+                    return;
+
+                movement.ToggleSprint();
+
                 break;
 
             case "Attack":
-                if (!context.performed)
+
+                if (!IsPerform())
                     return;
+
                 if (attack == null)
                     return;
+
                 attack.Attack();
+
                 break;
         }
     }

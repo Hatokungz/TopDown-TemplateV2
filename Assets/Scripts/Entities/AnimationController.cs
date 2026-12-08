@@ -287,8 +287,16 @@ public class AnimationController : BaseBehaviour
         {
             if (movement.IsMoving)
             {
-                ChangeCurrentAnimation(AnimationState.Run);
-                return;
+                if (movement.IsWalking)
+                {
+                    ChangeCurrentAnimation(AnimationState.Walk);
+                    return;
+                }
+                else
+                {
+                    ChangeCurrentAnimation(AnimationState.Run);
+                    return;
+                }
             }
         }
 

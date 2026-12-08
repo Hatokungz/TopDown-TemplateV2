@@ -9,6 +9,8 @@ public class MovementComponent : BaseBehaviour
     const float MAXIMUM_SPEED_POSSIBLE = 6f;
     const float MINIMUM_SPEED_POSSIBLE = 0f;
     const float BASE_MOVE_SPEED = 2f;
+    const float FLAT_STAT_DIVISOR = 100f;
+
 
 
     private EffectManager effectManager;
@@ -16,10 +18,9 @@ public class MovementComponent : BaseBehaviour
 
     [Header("Movement Setting")]
     [SerializeField] private float baseSpeed = BASE_MOVE_SPEED;
-    [SerializeField] private float accelerationRate = 8f;
 
 
-
+    private float accelerationRate = 8f;
     private bool triggeredStartMoving;
     private bool triggeredEndMoving;
     private Vector2 movementInput;
@@ -28,7 +29,7 @@ public class MovementComponent : BaseBehaviour
 
 
     // Properties
-    public float BaseInitialSpeed => BASE_MOVE_SPEED;
+    public float BaseInitialSpeed => baseSpeed;
     public float MaximunSpeedPosible => MAXIMUM_SPEED_POSSIBLE;
     public Vector2 CurrentVelocity { get; private set; }
     public bool CanMove { get; private set; } = true;
@@ -41,6 +42,9 @@ public class MovementComponent : BaseBehaviour
     public int CurrentNormalizedVelocityIntY => Mathf.RoundToInt(CurrentNormalizedVelocity.y);
     private void HandleDeath() => CanMove = false;
     private void HandleRevive() => CanMove = true;
+    private bool toggledWalk;
+    private bool toggledSprint;
+    public bool IsWalking => CurrentSpeed < BaseInitialSpeed && toggledWalk;
     public float CurrentSpeed
     {
         get
@@ -48,7 +52,7 @@ public class MovementComponent : BaseBehaviour
             if (effectManager == null)
                 return baseSpeed;
 
-            float multiplier = 0f;
+            float multiplier = 1f;
             float flat = 0f;
             float cap = MAXIMUM_SPEED_POSSIBLE;
 
@@ -65,7 +69,7 @@ public class MovementComponent : BaseBehaviour
                 {
 
                     case StatModifierType.Multiplier:
-                        multiplier += effect.Value;
+                        multiplier *= effect.Value;
                         break;
 
                     case StatModifierType.FlatBonus:
@@ -91,7 +95,7 @@ public class MovementComponent : BaseBehaviour
             if (hasOverride)
                 return Mathf.Clamp(overrideValue, MINIMUM_SPEED_POSSIBLE, MAXIMUM_SPEED_POSSIBLE);
 
-            return Mathf.Clamp(baseSpeed * (1f + multiplier) + flat / 100, MINIMUM_SPEED_POSSIBLE, cap);
+            return Mathf.Clamp((baseSpeed * multiplier) + flat / FLAT_STAT_DIVISOR, MINIMUM_SPEED_POSSIBLE, cap);
 
         }
     }
@@ -138,7 +142,7 @@ public class MovementComponent : BaseBehaviour
 
     }
 
-    private bool RemoveEffect(string defId)
+    public bool RemoveEffect(string defId)
     {
 
         if (effectManager == null)
@@ -148,6 +152,64 @@ public class MovementComponent : BaseBehaviour
             return false;
 
         return effectManager.DestroyEffect(defId);
+
+    }
+
+    public void ToggleWalk()
+    {
+
+        if (toggledSprint)
+        {
+
+            RemoveEffect(EffectDefinitionIds.SprintMode);
+            toggledSprint = false;
+
+        }
+
+        if (toggledWalk)
+        {
+
+            RemoveEffect(EffectDefinitionIds.WalkMode);
+            toggledWalk = false;
+            return;
+
+        }
+        else
+        {
+
+            ApplyEffect(EffectDefinitionIds.WalkMode);
+            toggledWalk = true;
+            return;
+
+        }
+
+    }
+
+    public void ToggleSprint()
+    {
+
+        if (toggledWalk)
+        {
+            RemoveEffect(EffectDefinitionIds.WalkMode);
+            toggledWalk = false;
+        }
+
+        if (toggledSprint)
+        {
+
+            RemoveEffect(EffectDefinitionIds.SprintMode);
+            toggledSprint = false;
+            return;
+
+        }
+        else
+        {
+
+            ApplyEffect(EffectDefinitionIds.SprintMode);
+            toggledSprint = true;
+            return;
+
+        }
 
     }
 
