@@ -24,9 +24,11 @@ public class MovementComponent : BaseBehaviour
     private bool triggeredEndMoving;
     private bool toggledWalk;
     private bool toggledSprint;
-    private float accelerationRate = 8f;
+    private float accelerationRate = 4f;
+    private float decelerationRate = 24f;
     private float currentSpeed;
     private float targetSpeed;
+    private float speedChangeVelocity;
     private Vector2 movementInput;
     private Vector2 targetVelocity;
 
@@ -35,7 +37,7 @@ public class MovementComponent : BaseBehaviour
     // Properties
     private void HandleDeath() => CanMove = false;
     private void HandleRevive() => CanMove = true;
-    private float lerpFactor => 1f - Mathf.Exp(-accelerationRate * Time.fixedDeltaTime);
+    private bool IsTurning => Vector2.Dot(CurrentVelocity, targetVelocity) < 0f;
 
     public int CurrentVelocityIntX => Mathf.RoundToInt(CurrentVelocity.x);
     public int CurrentVelocityIntY => Mathf.RoundToInt(CurrentVelocity.y);
@@ -237,27 +239,28 @@ public class MovementComponent : BaseBehaviour
         if (!CanMove)
             return;
 
-        if (!IsMoving)
-        {
-            currentSpeed = Mathf.Lerp(
-                currentSpeed,
-                baseSpeed,
-                lerpFactor
-            );
-            return;
-        }
+        float desiredSpeed = IsMoving ? targetSpeed : baseSpeed;
 
-        currentSpeed = Mathf.Lerp(
+        float rate = currentSpeed > desiredSpeed
+            ? decelerationRate
+            : accelerationRate;
+
+        float smoothTime = 1f / rate;
+
+        currentSpeed = Mathf.SmoothDamp(
             currentSpeed,
-            targetSpeed,
-            lerpFactor
+            desiredSpeed,
+            ref speedChangeVelocity,
+            smoothTime,
+            MAXIMUM_SPEED_POSSIBLE,
+            Time.fixedDeltaTime
         );
 
     }
 
     private void CalculateTargetVelocity()
     {
-        if (!CanMove && movementInput == Vector2.zero)
+        if (!CanMove)
         {
             targetVelocity = Vector2.zero;
             return;
@@ -322,11 +325,15 @@ public class MovementComponent : BaseBehaviour
 
     private void ApplyMovement()
     {
-        CurrentVelocity = Vector2.Lerp(
-            CurrentVelocity,
-            targetVelocity,
-            lerpFactor
-        );
+
+        bool braking = movementInput == Vector2.zero || IsTurning;
+
+        float rate = braking ? decelerationRate : accelerationRate;
+
+        float factor = 1f - Mathf.Exp(-rate * Time.fixedDeltaTime);
+
+        CurrentVelocity = Vector2.Lerp(CurrentVelocity, targetVelocity, factor);
+
     }
 
     private void TriggerMovementEvents()

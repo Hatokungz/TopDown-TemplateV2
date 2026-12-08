@@ -8,7 +8,7 @@ public class AnimationController : BaseBehaviour
 {
 
     // =============== Constants ===============
-    const float MAXIMUM_ANIMATION_SPEED = 3f;
+    const float MAXIMUM_ANIMATION_SPEED = 1.75f;
     const float MINIMUM_ANIMATION_SPEED = 0.75f;
     const float BASE_ANIMATION_SPEED = 1f;
     const string OUTLINE_MATERIAL_PATH = "Materials/Outline";
@@ -68,7 +68,7 @@ public class AnimationController : BaseBehaviour
     private bool IsLoopableAnimation => stateConfigMap[StateFromHash].playbackMode == PlaybackMode.Loop;
     private bool IsPlayingOneShot => IsOneShotAnimation && !IsAnimationFinished;
     private bool IsCurrentAnimation => StateInfo.shortNameHash == currentAnimationHash;
-    private bool IsAnimationFinished => IsCurrentAnimation && StateInfo.normalizedTime >= 1;
+    private bool IsAnimationFinished => IsCurrentAnimation && StateInfo.normalizedTime >= 0.95f;
     private bool CanBeInterrupted => stateConfigMap[StateFromHash].canBeInterrupted;
     private bool CanTriggerEvent => !triggeredEvent;
     private bool HasVariantAnimations(StateConfig stateConfig) => stateConfig.variantCount >= 1;
@@ -275,10 +275,16 @@ public class AnimationController : BaseBehaviour
     private void SubscribeEvents()
     {
         AttackController attack = root.GetComponent<AttackController>();
+        HealthComponent health = root.GetComponent<HealthComponent>();
 
         if (attack != null)
         {
-            attack.OnAttack += HandleOnAttackEvent;
+            attack.OnAttack += HandleOnAttack;
+        }
+        if (health != null)
+        {
+            health.OnDeath += HandleOnDeath;
+            health.OnDamageRecived += HandleOnDamageRecived;
         }
 
     }
@@ -286,11 +292,18 @@ public class AnimationController : BaseBehaviour
     private void UnsubscribeEvents()
     {
         AttackController attack = root.GetComponent<AttackController>();
+        HealthComponent health = root.GetComponent<HealthComponent>();
 
         if (attack != null)
         {
-            attack.OnAttack -= HandleOnAttackEvent;
+            attack.OnAttack -= HandleOnAttack;
         }
+        if (health != null)
+        {
+            health.OnDeath -= HandleOnDeath;
+            health.OnDamageRecived -= HandleOnDamageRecived;
+        }
+
     }
     private void HandleCyclingAnimation()
     {
@@ -397,7 +410,7 @@ public class AnimationController : BaseBehaviour
 
     }
 
-    private void HandleOnAttackEvent()
+    private void HandleOnAttack()
     {
 
         ChangeCurrentAnimation(AnimationState.Attack);
@@ -492,6 +505,17 @@ public class AnimationController : BaseBehaviour
         }
 
         anim.speed = animationSpeed;
+    }
+
+    private void HandleOnDeath()
+    {
+        ChangeCurrentAnimation(AnimationState.Death);
+
+    }
+
+    private void HandleOnDamageRecived()
+    {
+        ChangeCurrentAnimation(AnimationState.Hurt);
     }
 
 }

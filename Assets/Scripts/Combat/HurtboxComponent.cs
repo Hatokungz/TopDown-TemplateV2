@@ -5,7 +5,7 @@ using UnityEngine;
 public class HurtboxComponent : BaseBehaviour
 {
     private EntityComponent owner;
-    public event Action<DamageInfo> OnDamaged;
+    public event Action<DamageInfo> OnHitReceived;
 
     private void Awake()
     {
@@ -18,6 +18,6 @@ public class HurtboxComponent : BaseBehaviour
         if (damageInfo.Sender == owner)
             return;
 
-        OnDamaged?.Invoke(damageInfo);
+        OnHitReceived?.Invoke(damageInfo);
     }
 }

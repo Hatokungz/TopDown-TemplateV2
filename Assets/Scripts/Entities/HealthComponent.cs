@@ -16,6 +16,8 @@ public class HealthComponent : BaseBehaviour, IDamagable, IHealable
     public bool IsFullHealth => CurrentHealth >= maxHealth;
     public event Action OnDeath;
     public event Action OnRevive;
+    public event Action OnDamageRecived;
+    public event Action OnHealRecived;
 
     private void Awake()
     {
@@ -26,7 +28,7 @@ public class HealthComponent : BaseBehaviour, IDamagable, IHealable
 
         if (TryGetComponentInChildren(out HurtboxComponent hurtbox))
         {
-            hurtbox.OnDamaged += HandleReveivedDamage;
+            hurtbox.OnHitReceived += HandleReveivedDamage;
         }
 
     }
@@ -35,7 +37,7 @@ public class HealthComponent : BaseBehaviour, IDamagable, IHealable
 
         if (TryGetComponentInChildren(out HurtboxComponent hurtbox))
         {
-            hurtbox.OnDamaged -= HandleReveivedDamage;
+            hurtbox.OnHitReceived -= HandleReveivedDamage;
         }
 
     }
@@ -68,6 +70,7 @@ public class HealthComponent : BaseBehaviour, IDamagable, IHealable
             return false;
 
         CurrentHealth = Mathf.Max(CurrentHealth - amount, 0);
+        OnDamageRecived?.Invoke();
         if (IsDead)
             OnDeath?.Invoke();
         return true;
@@ -80,6 +83,7 @@ public class HealthComponent : BaseBehaviour, IDamagable, IHealable
             return false;
 
         CurrentHealth = Mathf.Min(CurrentHealth + amount, maxHealth);
+        OnHealRecived?.Invoke();
         return true;
     }
     public bool IncreaseMaxHealth(float amount)
