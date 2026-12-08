@@ -1,0 +1,56 @@
+{
+    "idle": {
+        "priority": 0,
+        "flippable": true,
+        "playbackMode": "loop",
+        "canBeInterrupted": true
+    },
+    "walk": {
+        "priority": 1,
+        "flippable": true,
+        "playbackMode": "loop",
+        "canBeInterrupted": true
+    },
+    "run": {
+        "priority": 2,
+        "flippable": true,
+        "playbackMode": "loop",
+        "canBeInterrupted": true
+    },
+    "hurt": {
+        "priority": 50,
+        "flippable": false,
+        "playbackMode": "once",
+        "canBeInterrupted": true
+    },
+    "death": {
+        "priority": 100,
+        "flippable": false,
+        "playbackMode": "once",
+        "canBeInterrupted": false
+    },
+    "block": {
+        "priority": 45,
+        "flippable": false,
+        "playbackMode": "once",
+        "canBeInterrupted": true
+    },
+    "jump": {
+        "priority": 3,
+        "flippable": true,
+        "playbackMode": "once",
+        "canBeInterrupted": true
+    },
+    "attack": {
+        "priority": 30,
+        "flippable": false,
+        "playbackMode": "once",
+        "canBeInterrupted": false
+    },
+    "special": {
+        "priority": 40,
+        "flippable": false,
+        "playbackMode": "once",
+        "canBeInterrupted": false
+    }
+}

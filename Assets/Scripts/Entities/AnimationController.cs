@@ -1,6 +1,6 @@
 using System;
+using Newtonsoft.Json;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
@@ -12,22 +12,10 @@ public class AnimationController : BaseBehaviour
     const float MINIMUM_ANIMATION_SPEED = 0.75f;
     const float BASE_ANIMATION_SPEED = 1f;
     const string OUTLINE_MATERIAL_PATH = "Materials/Outline";
+    const string STATE_CONFIG_PATH = "animation_state_config";
     private readonly string[] nameList = {
         "idle", "walk", "run", "hurt", "death", "block", "jump", "attack","special"
     };
-    private readonly AnimationState[] flipableAnimations = {
-        AnimationState.Idle, AnimationState.Walk, AnimationState.Run, AnimationState.Jump
-    };
-    private readonly AnimationState[] oneshotAnimations = {
-        AnimationState.Hurt, AnimationState.Death, AnimationState.Block, AnimationState.Attack, AnimationState.Special
-    };
-    private readonly AnimationState[] loopableAnimations ={
-        AnimationState.Idle, AnimationState.Walk, AnimationState.Run
-    };
-    private readonly AnimationState[] uninterruptibleAnimation = {
-        AnimationState.Death, AnimationState.Attack
-    };
-
 
 
 
@@ -66,7 +54,6 @@ public class AnimationController : BaseBehaviour
     private float lastCompletedLoop;
     private Material outline;
     private Material preservedMaterial;
-    private int currentStatePriority = int.MinValue;
 
 
 
@@ -75,24 +62,23 @@ public class AnimationController : BaseBehaviour
         previousX != movement.CurrentNormalizedVelocityIntX &&
         movement.CurrentNormalizedVelocityIntX != 0;
     private void FlipAnimation() => root.transform.rotation *= new Quaternion(0f, -180f, 0f, 0f);
-
-    private bool IsFlipableAnimation => flipableAnimations.Contains(StateFromHash);
-    private bool IsOneShotAnimation => oneshotAnimations.Contains(StateFromHash);
-    private bool IsLoopableAnimation => loopableAnimations.Contains(StateFromHash);
-    private bool CanBeInterrupted => !uninterruptibleAnimation.Contains(StateFromHash);
-
+    private int CurrentStatePriority => stateConfigMap[StateFromHash].priority;
+    private bool IsFlipableAnimation => stateConfigMap[StateFromHash].flippable;
+    private bool IsOneShotAnimation => stateConfigMap[StateFromHash].playbackMode == PlaybackMode.Once;
+    private bool IsLoopableAnimation => stateConfigMap[StateFromHash].playbackMode == PlaybackMode.Loop;
     private bool IsPlayingOneShot => IsOneShotAnimation && !IsAnimationFinished;
-    private AnimationState StateFromHash => stateHashMap[currentAnimationHash];
-    private AnimatorStateInfo StateInfo => anim.GetCurrentAnimatorStateInfo(0);
     private bool IsCurrentAnimation => StateInfo.shortNameHash == currentAnimationHash;
     private bool IsAnimationFinished => IsCurrentAnimation && StateInfo.normalizedTime >= 1;
-    private bool HasVariantAnimations(StateConfig stateConfig) => stateConfig.variantCount >= 1;
-
+    private bool CanBeInterrupted => stateConfigMap[StateFromHash].canBeInterrupted;
     private bool CanTriggerEvent => !triggeredEvent;
+    private bool HasVariantAnimations(StateConfig stateConfig) => stateConfig.variantCount >= 1;
+    private AnimationState StateFromHash => stateHashMap[currentAnimationHash];
+    private AnimatorStateInfo StateInfo => anim.GetCurrentAnimatorStateInfo(0);
 
     public AnimationState CurrentAnimationState => currentAnimationState;
     public AnimationState PreviousAnimationState => previousAnimtionState;
     public event Action<AnimationState> OnAnimationEnd;
+
 
 
 
@@ -146,13 +132,17 @@ public class AnimationController : BaseBehaviour
     private void InitializeAnimationState()
     {
 
+        Dictionary<string, LoadedStateConfig> loadedFile = LoadStateConfigFile() ?? throw new NullReferenceException();
+
         foreach (AnimationState state in Enum.GetValues(typeof(AnimationState)))
         {
 
             if (stateConfigMap.TryGetValue(state, out StateConfig _))
                 continue;
 
-            StateConfig stateConfig = InitializeStateConfig(state);
+            string stateName = nameList[(int)state];
+
+            StateConfig stateConfig = InitializeStateConfig(state, loadedFile[stateName]);
 
             stateConfigMap.Add(state, stateConfig);
 
@@ -162,7 +152,7 @@ public class AnimationController : BaseBehaviour
 
     }
 
-    private StateConfig InitializeStateConfig(AnimationState state)
+    private StateConfig InitializeStateConfig(AnimationState state, LoadedStateConfig loadedConfig)
     {
         string stringName = nameList[(int)state];
 
@@ -175,28 +165,40 @@ public class AnimationController : BaseBehaviour
 
         int hashName = Animator.StringToHash(stringName);
         int variantCount = (int)field.GetValue(this);
-        int _priority = -1;
-
-        if (!Enum.TryParse(state.ToString(), true, out AnimationPriority priority) ||
-            !Enum.IsDefined(typeof(AnimationPriority), priority)
-        )
-        {
-            Debug.LogError(
-                $"No matching priority found for state '{state}'. Check that your state enum and AnimationPriority enum have matching names."
-            );
-        }
-        else
-        {
-            _priority = (int)priority;
-        }
 
         return new StateConfig
         {
             name = stringName,
             hashName = hashName,
             variantCount = variantCount,
-            priority = _priority
+            priority = loadedConfig.priority,
+            flippable = loadedConfig.flippable,
+            playbackMode = loadedConfig.playbackMode,
+            canBeInterrupted = loadedConfig.canBeInterrupted
         };
+    }
+
+    private Dictionary<string, LoadedStateConfig> LoadStateConfigFile()
+    {
+
+        TextAsset file = Resources.Load<TextAsset>(STATE_CONFIG_PATH);
+
+        if (file == null)
+        {
+            Debug.LogError($"Unable to load file from '{STATE_CONFIG_PATH}'.", this);
+            return null;
+        }
+
+        Dictionary<string, LoadedStateConfig> loadedStateConfig =
+            JsonConvert.DeserializeObject<Dictionary<string, LoadedStateConfig>>(file.text);
+
+        if (loadedStateConfig == null)
+        {
+            Debug.LogError($"Unable to parse Json file '{STATE_CONFIG_PATH}'.", this);
+        }
+
+        return loadedStateConfig ?? null;
+
     }
 
     private void RegisterAnimationStateHashes(AnimationState state, StateConfig stateConfig)
@@ -326,7 +328,7 @@ public class AnimationController : BaseBehaviour
         if (!stateConfigMap.TryGetValue(nextState, out StateConfig nextStateConfig))
             return false;
 
-        if (nextStateConfig.priority < currentStatePriority)
+        if (nextStateConfig.priority < CurrentStatePriority)
         {
             if (!CanBeInterrupted && !IsAnimationFinished)
                 return false;
@@ -351,7 +353,6 @@ public class AnimationController : BaseBehaviour
         currentAnimationHash = nextStateHash;
         previousAnimtionState = CurrentAnimationState;
         currentAnimationState = nextState;
-        currentStatePriority = nextStateConfig.priority;
 
         return true;
 
@@ -385,7 +386,10 @@ public class AnimationController : BaseBehaviour
     {
 
         if (movement == null || !IsFlipableAnimation)
+        {
+            Debug.Log($"{stateConfigMap[StateFromHash].flippable}");
             return;
+        }
 
         if (!ShouldFlip)
             return;
