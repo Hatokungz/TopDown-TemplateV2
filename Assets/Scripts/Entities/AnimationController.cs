@@ -13,16 +13,19 @@ public class AnimationController : BaseBehaviour
     const float BASE_ANIMATION_SPEED = 1f;
     const string OUTLINE_MATERIAL_PATH = "Materials/Outline";
     private readonly string[] nameList = {
-        "idle", "walk", "run", "hurt", "death", "block", "jump", "attack"
+        "idle", "walk", "run", "hurt", "death", "block", "jump", "attack","special"
     };
     private readonly AnimationState[] flipableAnimations = {
         AnimationState.Idle, AnimationState.Walk, AnimationState.Run, AnimationState.Jump
     };
     private readonly AnimationState[] oneshotAnimations = {
-        AnimationState.Hurt, AnimationState.Death, AnimationState.Block, AnimationState.Attack
+        AnimationState.Hurt, AnimationState.Death, AnimationState.Block, AnimationState.Attack, AnimationState.Special
     };
     private readonly AnimationState[] loopableAnimations ={
         AnimationState.Idle, AnimationState.Walk, AnimationState.Run
+    };
+    private readonly AnimationState[] uninterruptibleAnimation = {
+        AnimationState.Death, AnimationState.Attack
     };
 
 
@@ -47,6 +50,7 @@ public class AnimationController : BaseBehaviour
     [SerializeField][Min(0)] private int blockVariantCount = 0;
     [SerializeField][Min(0)] private int jumpVariantCount = 0;
     [SerializeField][Min(0)] private int attackVariantCount = 0;
+    [SerializeField][Min(0)] private int specialVariantCount = 0;
 #pragma warning disable CS0414
 
 
@@ -62,6 +66,7 @@ public class AnimationController : BaseBehaviour
     private float lastCompletedLoop;
     private Material outline;
     private Material preservedMaterial;
+    private int currentStatePriority = int.MinValue;
 
 
 
@@ -74,6 +79,7 @@ public class AnimationController : BaseBehaviour
     private bool IsFlipableAnimation => flipableAnimations.Contains(StateFromHash);
     private bool IsOneShotAnimation => oneshotAnimations.Contains(StateFromHash);
     private bool IsLoopableAnimation => loopableAnimations.Contains(StateFromHash);
+    private bool CanBeInterrupted => !uninterruptibleAnimation.Contains(StateFromHash);
 
     private bool IsPlayingOneShot => IsOneShotAnimation && !IsAnimationFinished;
     private AnimationState StateFromHash => stateHashMap[currentAnimationHash];
@@ -95,7 +101,7 @@ public class AnimationController : BaseBehaviour
     {
         RegisterRequireComponent();
         RegisterOptionalComponent();
-        InitialAnimationState();
+        InitializeAnimationState();
         ApplyOutline();
     }
 
@@ -137,7 +143,7 @@ public class AnimationController : BaseBehaviour
         spr.sharedMaterial = outline;
     }
 
-    private void InitialAnimationState()
+    private void InitializeAnimationState()
     {
 
         foreach (AnimationState state in Enum.GetValues(typeof(AnimationState)))
@@ -146,19 +152,17 @@ public class AnimationController : BaseBehaviour
             if (stateConfigMap.TryGetValue(state, out StateConfig _))
                 continue;
 
-            StateConfig stateConfig = InitialStateConfig(state);
+            StateConfig stateConfig = InitializeStateConfig(state);
 
             stateConfigMap.Add(state, stateConfig);
 
-            InitialStartHashAnimation(stateConfig.hashName);
-
-            InitialStateHashMap(state, stateConfig);
+            RegisterAnimationStateHashes(state, stateConfig);
 
         }
 
     }
 
-    private StateConfig InitialStateConfig(AnimationState state)
+    private StateConfig InitializeStateConfig(AnimationState state)
     {
         string stringName = nameList[(int)state];
 
@@ -171,64 +175,73 @@ public class AnimationController : BaseBehaviour
 
         int hashName = Animator.StringToHash(stringName);
         int variantCount = (int)field.GetValue(this);
+        int _priority = -1;
+
+        if (!Enum.TryParse(state.ToString(), true, out AnimationPriority priority) ||
+            !Enum.IsDefined(typeof(AnimationPriority), priority)
+        )
+        {
+            Debug.LogError(
+                $"No matching priority found for state '{state}'. Check that your state enum and AnimationPriority enum have matching names."
+            );
+        }
+        else
+        {
+            _priority = (int)priority;
+        }
 
         return new StateConfig
         {
             name = stringName,
             hashName = hashName,
-            variantCount = variantCount
+            variantCount = variantCount,
+            priority = _priority
         };
     }
 
-    private void InitialStateHashMap(AnimationState state, StateConfig stateConfig)
+    private void RegisterAnimationStateHashes(AnimationState state, StateConfig stateConfig)
     {
 
-        string stringName = stateConfig.name;
-        int hashName = stateConfig.hashName;
-        int variantCount = stateConfig.variantCount;
-
-        bool HasVariantAnimations = variantCount > 0;
+        bool HasVariantAnimations = stateConfig.variantCount > 0;
         if (HasVariantAnimations)
         {
-            for (int i = 0; i < variantCount; i++)
+            for (int i = 0; i < stateConfig.variantCount; i++)
             {
 
-                string variantName = $"{stringName}_{i + 1}";
+                string variantName = $"{stateConfig.name}_{i + 1}";
 
                 int variantHash = Animator.StringToHash(variantName);
 
-                if (!anim.HasState(0, variantHash))
-                {
-                    Debug.LogWarning($"Unable to find '{variantName}' in animator.");
-                    continue;
-                }
-
-                if (!stateHashMap.TryGetValue(variantHash, out AnimationState _))
-                    stateHashMap.Add(variantHash, state);
-
-                InitialStartHashAnimation(variantHash);
+                if (TryRegisterAnimationState(variantHash, state))
+                    TryInitializeAnimationHash(variantHash);
 
             }
         }
         else
         {
-
-            if (stateHashMap.TryGetValue(hashName, out AnimationState _))
-                return;
-
-            if (!anim.HasState(0, hashName))
-            {
-                Debug.LogWarning($"Unable to find '{hashName}' in animator.");
-                return;
-            }
-
-            stateHashMap.Add(hashName, state);
-
+            if (TryRegisterAnimationState(stateConfig.hashName, state))
+                TryInitializeAnimationHash(stateConfig.hashName);
         }
 
     }
 
-    private void InitialStartHashAnimation(int newHash)
+    private bool TryRegisterAnimationState(int hash, AnimationState state)
+    {
+        if (stateHashMap.ContainsKey(hash))
+            return false;
+
+        if (!anim.HasState(0, hash))
+        {
+            Debug.LogWarning($"Unable to find animation '{hash}' in {state} state.", this);
+            return false;
+        }
+
+        stateHashMap.Add(hash, state);
+        return true;
+
+    }
+
+    private void TryInitializeAnimationHash(int newHash)
     {
         if (anim.HasState(0, currentAnimationHash))
             return;
@@ -304,25 +317,41 @@ public class AnimationController : BaseBehaviour
 
     }
 
-    private bool ChangeCurrentAnimation(AnimationState state)
+    private bool ChangeCurrentAnimation(AnimationState nextState)
     {
 
-        if (CurrentAnimationState == state)
+        if (CurrentAnimationState == nextState)
             return false;
 
-        if (!stateConfigMap.TryGetValue(state, out StateConfig stateConfig))
+        if (!stateConfigMap.TryGetValue(nextState, out StateConfig nextStateConfig))
             return false;
 
-        int stateHash = GetStateAnimation(stateConfig);
+        if (nextStateConfig.priority < currentStatePriority)
+        {
+            if (!CanBeInterrupted && !IsAnimationFinished)
+                return false;
+        }
 
-        anim.Play(stateHash, 0, 0f);
+        int nextStateHash = GetStateAnimation(nextStateConfig);
+
+        if (!anim.HasState(0, nextStateHash))
+        {
+            Debug.LogWarning(
+                $"Entity {root.GetEntity().Name} doesn't any have animation for {nextState} state. '{nextStateHash}'.",
+                this
+            );
+            return false;
+        }
+
+        anim.Play(nextStateHash, 0, 0f);
 
         lastCompletedLoop = 0f;
         triggeredEvent = false;
 
-        currentAnimationHash = stateHash;
+        currentAnimationHash = nextStateHash;
         previousAnimtionState = CurrentAnimationState;
-        currentAnimationState = state;
+        currentAnimationState = nextState;
+        currentStatePriority = nextStateConfig.priority;
 
         return true;
 

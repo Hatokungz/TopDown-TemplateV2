@@ -84,4 +84,16 @@ public class BaseBehaviour : MonoBehaviour
 
     }
     protected BaseBehaviour EntityRoot => GetEntityRoot();
+
+    public EntityComponent GetEntity()
+    {
+        EntityComponent entityComponent = GetComponentInParent<EntityComponent>();
+
+        if (entityComponent == null)
+        {
+            return null;
+        }
+
+        return entityComponent;
+    }
 }

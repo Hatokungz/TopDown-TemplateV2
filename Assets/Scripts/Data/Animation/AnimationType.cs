@@ -8,4 +8,5 @@ public enum AnimationState
     Block,
     Jump,
     Attack,
+    Special
 }
