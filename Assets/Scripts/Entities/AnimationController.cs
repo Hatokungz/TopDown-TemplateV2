@@ -11,6 +11,7 @@ public class AnimationController : BaseBehaviour
     const float MAXIMUM_ANIMATION_SPEED = 3f;
     const float MINIMUM_ANIMATION_SPEED = 0.75f;
     const float BASE_ANIMATION_SPEED = 1f;
+    const string OUTLINE_MATERIAL_PATH = "Materials/Outline";
     private readonly string[] nameList = {
         "idle", "walk", "run", "hurt", "death", "block", "jump", "attack"
     };
@@ -29,6 +30,7 @@ public class AnimationController : BaseBehaviour
 
     // =============== Components ===============
     private Animator anim;
+    private SpriteRenderer spr;
     private MovementComponent movement;
     private BaseBehaviour root;
 
@@ -58,6 +60,8 @@ public class AnimationController : BaseBehaviour
     private int currentAnimationHash;
     private bool triggeredEvent;
     private float lastCompletedLoop;
+    private Material outline;
+    private Material preservedMaterial;
 
 
 
@@ -92,6 +96,7 @@ public class AnimationController : BaseBehaviour
         RegisterRequireComponent();
         RegisterOptionalComponent();
         InitialAnimationState();
+        ApplyOutline();
     }
 
     private void Update()
@@ -114,6 +119,24 @@ public class AnimationController : BaseBehaviour
 
 
     // =============== Private methods ===============
+
+    private void ApplyOutline()
+    {
+        if (spr == null || !root.TryGetComponentInChildren<PlayerInputController>(out _))
+            return;
+
+        outline ??= Resources.Load<Material>(OUTLINE_MATERIAL_PATH);
+
+        if (outline == null)
+        {
+            Debug.LogError($"Could not load material at Resources/{OUTLINE_MATERIAL_PATH}", this);
+            return;
+        }
+
+        preservedMaterial = spr.sharedMaterial;
+        spr.sharedMaterial = outline;
+    }
+
     private void InitialAnimationState()
     {
 
@@ -220,6 +243,8 @@ public class AnimationController : BaseBehaviour
     {
 
         anim = GetRequiredComponent<Animator>();
+
+        spr = GetRequiredComponent<SpriteRenderer>();
 
         root = GetEntityRoot().GetRequiredComponent<BaseBehaviour>();
 

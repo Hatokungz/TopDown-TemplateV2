@@ -5,7 +5,7 @@ using UnityEngine;
 public class BaseBehaviour : MonoBehaviour
 {
     // TryGet-
-    protected bool TryGetComponentInChildren<T>(out T component) where T : Component
+    public bool TryGetComponentInChildren<T>(out T component) where T : Component
     {
         component = GetComponentInChildren<T>();
         return component != null;

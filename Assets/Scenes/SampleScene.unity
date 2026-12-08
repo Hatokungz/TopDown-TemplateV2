@@ -448,9 +448,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1289180114}
-  - component: {fileID: 1289180118}
   - component: {fileID: 1289180115}
   - component: {fileID: 1289180119}
+  - component: {fileID: 1289180120}
   m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
@@ -495,7 +495,27 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
---- !u!212 &1289180118
+--- !u!114 &1289180119
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1289180113}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f090b5961d54db848915c448b77b33c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AnimationController
+  idleVariantCount: 0
+  walkVariantCount: 0
+  runVariantCount: 0
+  hurtVariantCount: 0
+  deathVariantCount: 0
+  blockVariantCount: 0
+  jumpVariantCount: 0
+  attackVariantCount: 3
+--- !u!212 &1289180120
 SpriteRenderer:
   serializedVersion: 3
   m_ObjectHideFlags: 0
@@ -521,7 +541,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -876546973899608171, guid: e1731c59ccb1521479de36fdcbb602f4, type: 3}
+  - {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -549,32 +569,12 @@ SpriteRenderer:
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 0.34, y: 0.35}
+  m_Size: {x: 1.5, y: 1.3125}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
---- !u!114 &1289180119
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1289180113}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f090b5961d54db848915c448b77b33c2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::AnimationController
-  idleVariantCount: 0
-  walkVariantCount: 0
-  runVariantCount: 0
-  hurtVariantCount: 0
-  deathVariantCount: 0
-  blockVariantCount: 0
-  jumpVariantCount: 0
-  attackVariantCount: 3
 --- !u!1 &1415867059
 GameObject:
   m_ObjectHideFlags: 0
