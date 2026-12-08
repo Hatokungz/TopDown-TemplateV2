@@ -20,90 +20,37 @@ public class MovementComponent : BaseBehaviour
     [SerializeField] private float baseSpeed = BASE_MOVE_SPEED;
 
 
-    private float accelerationRate = 8f;
     private bool triggeredStartMoving;
     private bool triggeredEndMoving;
+    private bool toggledWalk;
+    private bool toggledSprint;
+    private float accelerationRate = 8f;
+    private float currentSpeed;
+    private float targetSpeed;
     private Vector2 movementInput;
     private Vector2 targetVelocity;
 
 
 
     // Properties
-    public float BaseInitialSpeed => baseSpeed;
-    public float MaximunSpeedPosible => MAXIMUM_SPEED_POSSIBLE;
-    public Vector2 CurrentVelocity { get; private set; }
-    public bool CanMove { get; private set; } = true;
-    public Vector2 MovementInput => movementInput;
-    public bool IsMoving => CurrentVelocity.sqrMagnitude > 0.1f;
-    public int CurrentVelocityIntX => Mathf.RoundToInt(CurrentVelocity.x);
-    public int CurrentVelocityIntY => Mathf.RoundToInt(CurrentVelocity.y);
-    public Vector2 CurrentNormalizedVelocity => CurrentVelocity.normalized;
-    public int CurrentNormalizedVelocityIntX => Mathf.RoundToInt(CurrentNormalizedVelocity.x);
-    public int CurrentNormalizedVelocityIntY => Mathf.RoundToInt(CurrentNormalizedVelocity.y);
     private void HandleDeath() => CanMove = false;
     private void HandleRevive() => CanMove = true;
-    private bool toggledWalk;
-    private bool toggledSprint;
+    private float lerpFactor => 1f - Mathf.Exp(-accelerationRate * Time.fixedDeltaTime);
+
+    public int CurrentVelocityIntX => Mathf.RoundToInt(CurrentVelocity.x);
+    public int CurrentVelocityIntY => Mathf.RoundToInt(CurrentVelocity.y);
+    public int CurrentNormalizedVelocityIntX => Mathf.RoundToInt(CurrentNormalizedVelocity.x);
+    public int CurrentNormalizedVelocityIntY => Mathf.RoundToInt(CurrentNormalizedVelocity.y);
+    public float BaseInitialSpeed => baseSpeed;
+    public float MaximunSpeedPosible => MAXIMUM_SPEED_POSSIBLE;
+    public float CurrentSpeed => currentSpeed;
+    public float TargetSpeed => targetSpeed;
     public bool IsWalking => CurrentSpeed < BaseInitialSpeed && toggledWalk;
-    public float CurrentSpeed
-    {
-        get
-        {
-            if (effectManager == null)
-                return baseSpeed;
-
-            float multiplier = 1f;
-            float flat = 0f;
-            float cap = MAXIMUM_SPEED_POSSIBLE;
-
-            bool hasOverride = false;
-            int highestPriority = int.MinValue;
-            float overrideValue = 0f;
-
-            foreach ((string _, EffectInstance effect) in effectManager.ActiveEffects)
-            {
-                if (effect.AffectedStat != AffectedStat.MovementSpeed)
-                    continue;
-
-                switch (effect.ModifierType)
-                {
-
-                    case StatModifierType.Multiplier:
-                        multiplier *= effect.Value;
-                        break;
-
-                    case StatModifierType.FlatBonus:
-                        flat += effect.Value;
-                        break;
-
-                    case StatModifierType.Cap:
-                        cap = Mathf.Min(cap, effect.Value);
-                        break;
-
-                    case StatModifierType.Set:
-                        if (effect.EffectPriority > highestPriority)
-                        {
-                            overrideValue = effect.Value;
-                            hasOverride = true;
-                            highestPriority = effect.EffectPriority;
-                        }
-                        break;
-
-                }
-            }
-
-            if (hasOverride)
-                return Mathf.Clamp(overrideValue, MINIMUM_SPEED_POSSIBLE, MAXIMUM_SPEED_POSSIBLE);
-
-            return Mathf.Clamp((baseSpeed * multiplier) + flat / FLAT_STAT_DIVISOR, MINIMUM_SPEED_POSSIBLE, cap);
-
-        }
-    }
-
-
-
-
-    // Events
+    public bool CanMove { get; private set; } = true;
+    public bool IsMoving => CurrentVelocity.sqrMagnitude > 0.1f;
+    public Vector2 CurrentVelocity { get; private set; }
+    public Vector2 MovementInput => movementInput;
+    public Vector2 CurrentNormalizedVelocity => CurrentVelocity.normalized;
     public event Action OnStartMoving;
     public event Action OnEndMoving;
 
@@ -113,6 +60,7 @@ public class MovementComponent : BaseBehaviour
     private void Awake()
     {
         RegisterOptionalComponent();
+        CalculateTargetSpeed();
     }
     private void Update()
     {
@@ -120,6 +68,7 @@ public class MovementComponent : BaseBehaviour
     }
     private void FixedUpdate()
     {
+        UpdateCurrentSpeed();
         UpdateMovement();
     }
     private void OnEnable() => SubscribeEvents();
@@ -246,6 +195,11 @@ public class MovementComponent : BaseBehaviour
             attack.OnAttack += HandleOnBeginAttack;
         }
 
+        if (effectManager != null)
+        {
+            effectManager.OnEffectChanges += HandleOnEffectChanges;
+        }
+
     }
     private void UnsubscribeEvents()
     {
@@ -266,11 +220,39 @@ public class MovementComponent : BaseBehaviour
             attack.OnAttack -= HandleOnBeginAttack;
         }
 
+        if (effectManager != null)
+        {
+            effectManager.OnEffectChanges += HandleOnEffectChanges;
+        }
+
     }
     private void UpdateMovement()
     {
         CalculateTargetVelocity();
         ApplyMovement();
+    }
+
+    private void UpdateCurrentSpeed()
+    {
+        if (!CanMove)
+            return;
+
+        if (!IsMoving)
+        {
+            currentSpeed = Mathf.Lerp(
+                currentSpeed,
+                baseSpeed,
+                lerpFactor
+            );
+            return;
+        }
+
+        currentSpeed = Mathf.Lerp(
+            currentSpeed,
+            targetSpeed,
+            lerpFactor
+        );
+
     }
 
     private void CalculateTargetVelocity()
@@ -283,13 +265,67 @@ public class MovementComponent : BaseBehaviour
 
         targetVelocity = movementInput * CurrentSpeed;
     }
+    private void CalculateTargetSpeed()
+    {
+
+        if (effectManager == null)
+        {
+            targetSpeed = baseSpeed;
+        }
+
+        float multiplier = 1f;
+        float flat = 0f;
+        float cap = MAXIMUM_SPEED_POSSIBLE;
+
+        bool hasOverride = false;
+        int highestPriority = int.MinValue;
+        float overrideValue = 0f;
+
+        foreach ((string _, EffectInstance effect) in effectManager.ActiveEffects)
+        {
+            if (effect.AffectedStat != AffectedStat.MovementSpeed)
+                continue;
+
+            switch (effect.ModifierType)
+            {
+
+                case StatModifierType.Multiplier:
+                    multiplier *= effect.Value;
+                    break;
+
+                case StatModifierType.FlatBonus:
+                    flat += effect.Value;
+                    break;
+
+                case StatModifierType.Cap:
+                    cap = Mathf.Min(cap, effect.Value);
+                    break;
+
+                case StatModifierType.Set:
+                    if (effect.EffectPriority > highestPriority)
+                    {
+                        overrideValue = effect.Value;
+                        hasOverride = true;
+                        highestPriority = effect.EffectPriority;
+                    }
+                    break;
+
+            }
+        }
+
+        if (hasOverride)
+            targetSpeed = Mathf.Clamp(overrideValue, MINIMUM_SPEED_POSSIBLE, MAXIMUM_SPEED_POSSIBLE);
+
+        targetSpeed = Mathf.Clamp((baseSpeed * multiplier) + flat / FLAT_STAT_DIVISOR, MINIMUM_SPEED_POSSIBLE, cap);
+
+    }
+
     private void ApplyMovement()
     {
-        float _lerpFactor = 1f - Mathf.Exp(-accelerationRate * Time.fixedDeltaTime);
         CurrentVelocity = Vector2.Lerp(
             CurrentVelocity,
             targetVelocity,
-            _lerpFactor
+            lerpFactor
         );
     }
 
@@ -327,6 +363,13 @@ public class MovementComponent : BaseBehaviour
     {
 
         ApplyEffect(EffectDefinitionIds.CombatSpeedPenalty);
+
+    }
+
+    private void HandleOnEffectChanges()
+    {
+
+        CalculateTargetSpeed();
 
     }
 

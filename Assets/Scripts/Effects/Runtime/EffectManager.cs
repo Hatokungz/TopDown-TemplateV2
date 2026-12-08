@@ -8,8 +8,9 @@ public class EffectManager : BaseBehaviour
     const string DEFINITIONS_FILE_NAME = "status_effects";
     private Dictionary<string, EffectDefinition> effectDefinitions;
     private Dictionary<string, EffectInstance> activeEffects = new();
-    public Dictionary<string, EffectInstance> ActiveEffects => activeEffects;
 
+    public Dictionary<string, EffectInstance> ActiveEffects => activeEffects;
+    public event Action OnEffectChanges;
 
 
     private void Awake()
@@ -45,6 +46,9 @@ public class EffectManager : BaseBehaviour
 
         EffectInstance effect = new(defId, data);
         activeEffects.Add(defId, effect);
+
+        TriggerOnEffectChangesEvent();
+
         return true;
     }
 
@@ -59,11 +63,20 @@ public class EffectManager : BaseBehaviour
             return false;
         }
 
+        TriggerOnEffectChangesEvent();
+
         return true;
 
     }
 
 
+
+    private void TriggerOnEffectChangesEvent()
+    {
+
+        OnEffectChanges?.Invoke();
+
+    }
 
     private void UpdateEffectDuration()
     {

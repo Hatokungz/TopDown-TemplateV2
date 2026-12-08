@@ -386,10 +386,7 @@ public class AnimationController : BaseBehaviour
     {
 
         if (movement == null || !IsFlipableAnimation)
-        {
-            Debug.Log($"{stateConfigMap[StateFromHash].flippable}");
             return;
-        }
 
         if (!ShouldFlip)
             return;
